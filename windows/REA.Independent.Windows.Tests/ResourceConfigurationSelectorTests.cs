@@ -24,7 +24,7 @@ public class ResourceConfigurationSelectorTests
 
         Assert.Null(result.Warning);
         Assert.Equal("localized-portrait", result.Selected!.Value);
-        Assert.Equal(3, result.MatchingCandidates.Count);
+        Assert.Equal(2, result.MatchingCandidates.Count);
     }
 
     [Fact]

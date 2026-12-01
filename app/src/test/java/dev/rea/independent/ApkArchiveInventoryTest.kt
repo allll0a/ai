@@ -24,8 +24,17 @@ class ApkArchiveInventoryTest {
         try {
             val result = ApkArchiveInventory.inspect(apk)
             assertEquals(listOf("lib/arm64-v8a/libsample.so", "lib/x86/libother.so"), result.nativeLibraries)
+            assertEquals(listOf("arm64-v8a", "x86"), result.nativeAbis)
             assertEquals(2, result.resourceFileCount)
             assertEquals(emptyList<String>(), result.dexFiles)
+        } finally { apk.delete() }
+    }
+
+    @Test
+    fun ignoresMalformedNativeLibraryPathsForAbiDetection() {
+        val apk = zipOf("lib/libroot.so", "lib//libempty.so", "lib/armeabi-v7a/libvalid.so")
+        try {
+            assertEquals(listOf("armeabi-v7a"), ApkArchiveInventory.inspect(apk).nativeAbis)
         } finally { apk.delete() }
     }
 

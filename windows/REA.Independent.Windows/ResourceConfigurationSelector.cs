@@ -14,7 +14,10 @@ public sealed record ResourceConfigurationRequest(
     int? SmallestWidthDp = null,
     int? ScreenWidthDp = null,
     int? ScreenHeightDp = null,
-    int? DensityDpi = null);
+    int? DensityDpi = null,
+    string? LayoutDirection = null,
+    string? ScreenSize = null,
+    bool? LongScreen = null);
 
 public sealed record ResourceConfigurationSelection(
     ResourceValueInfo? Selected,
@@ -45,6 +48,8 @@ public static class ResourceConfigurationSelector
 
         var requestedLocale = NormalizeLocale(request.Locale);
         var requestedOrientation = NormalizeOrientation(request.Orientation);
+        var requestedLayoutDirection = NormalizeLayoutDirection(request.LayoutDirection);
+        var requestedScreenSize = NormalizeScreenSize(request.ScreenSize);
         var matches = new List<(ResourceValueInfo Value, ParsedConfiguration Config)>();
 
         foreach (var item in parsed)
@@ -63,6 +68,15 @@ public static class ResourceConfigurationSelector
                     (requestedParts.Length < 2 || !string.Equals(candidateRegion, requestedParts[1], StringComparison.OrdinalIgnoreCase)))
                     continue;
             }
+            if (config.LayoutDirection is not null &&
+                !string.Equals(config.LayoutDirection, requestedLayoutDirection, StringComparison.Ordinal))
+                continue;
+            if (config.ScreenSize is not null &&
+                (requestedScreenSize is null || ScreenSizeRank(config.ScreenSize) > ScreenSizeRank(requestedScreenSize)))
+                continue;
+            if (config.LongScreen.HasValue &&
+                (!request.LongScreen.HasValue || config.LongScreen.Value != request.LongScreen.Value))
+                continue;
             if (config.Orientation is not null &&
                 !string.Equals(config.Orientation, requestedOrientation, StringComparison.Ordinal))
                 continue;
@@ -92,7 +106,10 @@ public static class ResourceConfigurationSelector
         var ordered = matches
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
             .ThenByDescending(x => LocaleSpecificity(x.Config.Locale))
+            .ThenByDescending(x => requestedLayoutDirection is not null && x.Config.LayoutDirection is not null)
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
+            .ThenByDescending(x => x.Config.ScreenSize is not null)
+            .ThenByDescending(x => x.Config.LongScreen.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue || x.Config.ScreenHeightDp.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue && x.Config.ScreenHeightDp.HasValue)
             .ThenBy(x => (request.ScreenWidthDp ?? 0) - (x.Config.ScreenWidthDp ?? 0) +
@@ -136,9 +153,10 @@ public static class ResourceConfigurationSelector
     private static ParsedConfiguration Parse(string configuration)
     {
         if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
-            return new(null, null, null, null, null, null, null, DensityKind.Default, null, []);
+            return new(null, null, null, null, null, null, null, DensityKind.Default, null, null, null, null, []);
         var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        string? locale = null, orientation = null;
+        string? locale = null, orientation = null, layoutDirection = null, screenSize = null;
+        bool? longScreen = null;
         bool? night = null;
         int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null, densityDpi = null;
         DensityKind densityKind = DensityKind.Default;
@@ -146,6 +164,10 @@ public static class ResourceConfigurationSelector
         foreach (var token in tokens)
         {
             if (token == "port" || token == "land" || token == "square") orientation = token;
+            else if (token is "ldltr" or "ldrtl") layoutDirection = token;
+            else if (token is "small" or "normal" or "large" or "xlarge") screenSize = token;
+            else if (token == "long") longScreen = true;
+            else if (token == "notlong") longScreen = false;
             else if (token == "night") night = true;
             else if (token == "notnight") night = false;
             else if (token.StartsWith("sdk=", StringComparison.Ordinal))
@@ -183,15 +205,20 @@ public static class ResourceConfigurationSelector
                      token.StartsWith("screen=", StringComparison.Ordinal) ||
                      token.StartsWith("script=", StringComparison.Ordinal) ||
                      token.StartsWith("variant=", StringComparison.Ordinal) ||
-                     token is "small" or "normal" or "large" or "xlarge" or "ldltr" or "ldrtl" or "long" or "notlong" or
-                         "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset" or "round" or "notround" or
+                     token is "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset" or "round" or "notround" or
                          "widecg" or "nowidecg" or "highdr" or "lowdr" or "qualified")
                 unsupported.Add(token);
             else
                 unsupported.Add(token);
         }
-        return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, densityKind, densityDpi, unsupported);
+        return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight,
+            densityKind, densityDpi, layoutDirection, screenSize, longScreen, unsupported);
     }
+
+    private static int ScreenSizeRank(string? size) => size switch
+    {
+        "small" => 1, "normal" => 2, "large" => 3, "xlarge" => 4, _ => 0
+    };
 
     private static int LocaleSpecificity(string? locale) =>
         locale is null ? 0 : locale.Contains("-r", StringComparison.Ordinal) ? 2 : 1;
@@ -199,6 +226,9 @@ public static class ResourceConfigurationSelector
     private static bool SameNonDensityConfiguration(ParsedConfiguration left, ParsedConfiguration right) =>
         string.Equals(left.Locale, right.Locale, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(left.Orientation, right.Orientation, StringComparison.Ordinal) &&
+        string.Equals(left.LayoutDirection, right.LayoutDirection, StringComparison.Ordinal) &&
+        string.Equals(left.ScreenSize, right.ScreenSize, StringComparison.Ordinal) &&
+        left.LongScreen == right.LongScreen &&
         left.NightMode == right.NightMode &&
         left.SdkVersion == right.SdkVersion &&
         left.SmallestWidthDp == right.SmallestWidthDp &&
@@ -247,6 +277,19 @@ public static class ResourceConfigurationSelector
         return parts.Length > 1 ? parts[0] + "-" + parts[1].TrimStart('r') : parts[0];
     }
 
+    private static string? NormalizeLayoutDirection(string? direction) => direction?.Trim().ToLowerInvariant() switch
+    {
+        "ltr" or "ldltr" => "ldltr",
+        "rtl" or "ldrtl" => "ldrtl",
+        _ => null
+    };
+
+    private static string? NormalizeScreenSize(string? size) => size?.Trim().ToLowerInvariant() switch
+    {
+        "small" or "normal" or "large" or "xlarge" => size.Trim().ToLowerInvariant(),
+        _ => null
+    };
+
     private static string? NormalizeOrientation(string? orientation) =>
         orientation?.Trim().ToLowerInvariant() switch
         {
@@ -260,5 +303,6 @@ public static class ResourceConfigurationSelector
 
     private sealed record ParsedConfiguration(string? Locale, string? Orientation, bool? NightMode,
         int? SdkVersion, int? SmallestWidthDp, int? ScreenWidthDp, int? ScreenHeightDp,
-        DensityKind DensityKind, int? DensityDpi, IReadOnlyList<string> Unsupported);
+        DensityKind DensityKind, int? DensityDpi, string? LayoutDirection, string? ScreenSize,
+        bool? LongScreen, IReadOnlyList<string> Unsupported);
 }

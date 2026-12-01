@@ -239,6 +239,11 @@ public partial class MainWindow : Window
             lines.Add($"  Methods ({identifiers.Methods.Count}):");
             foreach (var item in identifiers.Methods.Take(100))
                 lines.Add($"    {item.DeclaringType}->{item.Name}({string.Join(", ", item.Parameters)}): {item.ReturnType}");
+            lines.Add($"  Defined methods ({identifiers.DefinedMethods.Count}):");
+            foreach (var item in identifiers.DefinedMethods.Take(100))
+                lines.Add($"    {(item.IsDirect ? "direct" : "virtual")} {item.DeclaringType}->{item.Name}({string.Join(", ", item.Parameters)}): {item.ReturnType} [access=0x{item.AccessFlags:x}, code_off=0x{item.CodeOffset:x}]");
+            if (identifiers.DefinedMethods.Count > 100)
+                lines.Add($"    … {identifiers.DefinedMethods.Count - 100} more defined methods");
         }
         return string.Join(Environment.NewLine, lines);
     }

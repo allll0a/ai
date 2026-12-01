@@ -154,6 +154,51 @@ public static class DexCodeItemInspector
                     width = 2; mnemonic = op == 0x15 ? "const/high16" : "const-wide/high16";
                     operands = $"v{a}, 0x{Need(words, pc, 1):x4}0000"; break;
                 case 0x1a: width = 2; mnemonic = "const-string"; operands = $"v{a}, string@{Need(words, pc, 1)}"; break;
+                case 0x1b:
+                    width = 3; mnemonic = "const-string/jumbo";
+                    operands = $"v{a}, string@{(uint)Need(words, pc, 1) | ((uint)Need(words, pc, 2) << 16)}"; break;
+                case 0x1f:
+                    width = 2; mnemonic = "check-cast"; operands = $"v{a}, type@{Need(words, pc, 1)}"; break;
+                case 0x20:
+                    width = 2; mnemonic = "instance-of"; operands = $"v{b}, v{c}, type@{Need(words, pc, 1)}"; break;
+                case 0x21:
+                    width = 1; mnemonic = "array-length"; operands = $"v{b}, v{c}"; break;
+                case 0x23:
+                    width = 2; mnemonic = "new-array"; operands = $"v{b}, v{c}, type@{Need(words, pc, 1)}"; break;
+                case 0x24:
+                    width = 3; mnemonic = "filled-new-array";
+                    operands = $"type@{Need(words, pc, 1)}, regs=0x{Need(words, pc, 2):x4}"; break;
+                case 0x25:
+                    width = 3; mnemonic = "filled-new-array/range";
+                    operands = $"type@{Need(words, pc, 1)}, range=0x{Need(words, pc, 2):x4}"; break;
+                case >= 0x44 and <= 0x51:
+                {
+                    width = 2;
+                    string[] names = ["aget", "aget-wide", "aget-object", "aget-boolean", "aget-byte", "aget-char", "aget-short",
+                        "aput", "aput-wide", "aput-object", "aput-boolean", "aput-byte", "aput-char", "aput-short"];
+                    mnemonic = names[op - 0x44];
+                    ushort regs = Need(words, pc, 1);
+                    operands = $"v{a}, v{regs & 0xff}, v{regs >> 8}";
+                    break;
+                }
+                case >= 0x52 and <= 0x5f:
+                {
+                    width = 2;
+                    string[] names = ["iget", "iget-wide", "iget-object", "iget-boolean", "iget-byte", "iget-char", "iget-short",
+                        "iput", "iput-wide", "iput-object", "iput-boolean", "iput-byte", "iput-char", "iput-short"];
+                    mnemonic = names[op - 0x52];
+                    operands = $"v{b}, v{c}, field@{Need(words, pc, 1)}";
+                    break;
+                }
+                case >= 0x60 and <= 0x6d:
+                {
+                    width = 2;
+                    string[] names = ["sget", "sget-wide", "sget-object", "sget-boolean", "sget-byte", "sget-char", "sget-short",
+                        "sput", "sput-wide", "sput-object", "sput-boolean", "sput-byte", "sput-char", "sput-short"];
+                    mnemonic = names[op - 0x60];
+                    operands = $"v{a}, field@{Need(words, pc, 1)}";
+                    break;
+                }
                 case 0x1c: case 0x22:
                     width = 2; mnemonic = op == 0x1c ? "const-class" : "new-instance";
                     operands = $"v{a}, type@{Need(words, pc, 1)}"; break;

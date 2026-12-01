@@ -1,3 +1,4 @@
+using Xunit;
 using System.Buffers.Binary;
 using REA.Independent.Windows;
 

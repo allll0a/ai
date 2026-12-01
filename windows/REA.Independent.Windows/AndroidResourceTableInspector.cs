@@ -4,7 +4,9 @@ using System.Text;
 
 namespace REA.Independent.Windows;
 
-public sealed record ResourceValueInfo(uint ResourceId, string TypeName, string Name, byte DataType, string Value);
+public sealed record ResourceMapItemInfo(uint NameResourceId, byte DataType, string Value);
+public sealed record ResourceValueInfo(uint ResourceId, string TypeName, string Name, byte DataType, string Value,
+    bool IsComplex = false, uint? ParentResourceId = null, IReadOnlyList<ResourceMapItemInfo>? MapItems = null);
 public sealed record ResourcePackageInfo(uint Id, string Name, IReadOnlyList<string> TypeNames,
     IReadOnlyList<string> KeyNames, IReadOnlyList<ResourceValueInfo> Values);
 public sealed record AndroidResourceTableReport(IReadOnlyList<string> GlobalStrings,
@@ -132,7 +134,34 @@ public static class AndroidResourceTableInspector
             uint keyIndex = U32(chunk, ep + 4);
             if (entrySize < 8 || absolute + entrySize > (ulong)chunk.Length)
                 throw new InvalidDataException("Invalid resource entry header");
-            if ((entryFlags & 1) != 0) continue; // Complex map entries are intentionally not flattened.
+            if ((entryFlags & 1) != 0)
+            {
+                if (entrySize < 16 || absolute + entrySize > (ulong)chunk.Length)
+                    throw new InvalidDataException("Invalid complex resource entry header");
+                uint parentId = U32(chunk, ep + 8);
+                uint mapCount = U32(chunk, ep + 12);
+                ulong mapsStart = absolute + entrySize;
+                if (mapCount > 200_000 || mapsStart + (ulong)mapCount * 12UL > (ulong)chunk.Length)
+                    throw new InvalidDataException("Complex resource map array exceeds type chunk bounds");
+                var mapItems = new List<ResourceMapItemInfo>(checked((int)mapCount));
+                for (uint mapIndex = 0; mapIndex < mapCount; mapIndex++)
+                {
+                    int mp = checked((int)(mapsStart + (ulong)mapIndex * 12UL));
+                    uint nameResourceId = U32(chunk, mp);
+                    ushort mapValueSize = U16(chunk, mp + 4);
+                    if (mapValueSize < 8 || mapValueSize > 8)
+                        throw new InvalidDataException("Invalid complex resource map value size");
+                    byte mapDataType = chunk[mp + 7];
+                    uint mapData = U32(chunk, mp + 8);
+                    mapItems.Add(new(nameResourceId, mapDataType, FormatValue(mapDataType, mapData, globals)));
+                }
+                string complexName = keyIndex < keyNames.Count ? keyNames[(int)keyIndex] : $"key_{keyIndex}";
+                uint complexId = (packageId << 24) | ((typeId + typeIdOffset) << 16) | index;
+                output.Add(new(complexId, typeName, complexName, 0, $"{mapCount} map item(s)",
+                    true, parentId, mapItems));
+                if (output.Count > 200_000) throw new InvalidDataException("Resource value limit exceeded");
+                continue;
+            }
             if (absolute + entrySize + 8UL > (ulong)chunk.Length) throw new InvalidDataException("Missing resource value");
             int vp = checked(ep + entrySize);
             ushort valueSize = U16(chunk, vp);

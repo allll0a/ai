@@ -54,6 +54,23 @@ public sealed class DexCodeItemInspectorTests
         Assert.Contains("instruction array exceeds", report.Warning);
     }
 
+    [Fact]
+    public void RejectsTryRangeOutsideInstructionArray()
+    {
+        var bytes = new byte[141];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(118), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(124), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(128), 0x000e);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(132), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(136), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(138), 1);
+        bytes[140] = 0;
+
+        var report = DexCodeItemInspector.Inspect(bytes, 112);
+
+        Assert.Contains("try_item instruction range exceeds", report.Warning);
+    }
+
     private static byte[] CreateCodeItem(params ushort[] instructions)
     {
         var bytes = new byte[checked(128 + instructions.Length * 2)];

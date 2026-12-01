@@ -75,13 +75,39 @@ public sealed class DexCodeItemInspectorTests
     public void DecodesConstStringJumboAndTypeOperations()
     {
         var report = DexCodeItemInspector.Inspect(
-            CreateCodeItem(0x011b, 0x5678, 0x1234, 0x1221, 0x0002, 0x003f), 112);
+            CreateCodeItem(0x011b, 0x5678, 0x1234, 0x1221, 0x003f), 112);
 
         Assert.False(report.DisassemblyComplete);
         Assert.Equal("const-string/jumbo", report.Instructions[0].Mnemonic);
         Assert.Contains("string@305419896", report.Instructions[0].Operands);
         Assert.Equal("array-length", report.Instructions[1].Mnemonic);
+        Assert.Equal("v2, v1", report.Instructions[1].Operands);
+    }
+
+    [Fact]
+    public void DecodesArithmeticThreeRegisterAndTwoAddressInstructions()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x0390, 0x0504, 0x21b0, 0x00c1), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("add-int", report.Instructions[0].Mnemonic);
+        Assert.Equal("v3, v4, v5", report.Instructions[0].Operands);
+        Assert.Equal("add-int/2addr", report.Instructions[1].Mnemonic);
         Assert.Equal("v1, v2", report.Instructions[1].Operands);
+    }
+
+    [Fact]
+    public void DecodesArithmeticLiteralInstructionsWithSignedValues()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x02d0, 0xaff9, 0x03d8, 0x80fe), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("add-int/lit16", report.Instructions[0].Mnemonic);
+        Assert.Equal("v2, v10, -7", report.Instructions[0].Operands);
+        Assert.Equal("add-int/lit8", report.Instructions[1].Mnemonic);
+        Assert.Equal("v3, v254, -2", report.Instructions[1].Operands);
     }
 
     [Fact]

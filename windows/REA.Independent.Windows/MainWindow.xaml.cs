@@ -39,7 +39,7 @@ public partial class MainWindow : Window
     {
         var info = new FileInfo(path);
         var dex = new List<string>();
-        var native = new List<(string Path, string Architecture)>();
+        var native = new List<(string Path, string Details)>();
         var abis = new SortedSet<string>(StringComparer.Ordinal);
         var resourceCount = 0;
         using (var archive = ZipFile.OpenRead(path))
@@ -54,7 +54,7 @@ public partial class MainWindow : Window
                     var parts = name.Split('/');
                     if (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[1]))
                         abis.Add(parts[1]);
-                    native.Add((name, ReadElfArchitecture(archive, entry)));
+                    native.Add((name, ReadElfDetails(entry)));
                 }
                 else if (name.StartsWith("res/", StringComparison.Ordinal)) resourceCount++;
             }
@@ -78,7 +78,11 @@ public partial class MainWindow : Window
         output.AppendLine($"Native ABIs ({abis.Count}): {string.Join(", ", abis)}");
         output.AppendLine($"Native libraries ({native.Count}):");
         foreach (var item in native.OrderBy(x => x.Path, StringComparer.Ordinal))
-            output.AppendLine($"  • {item.Path} — {item.Architecture}");
+        {
+            output.AppendLine($"  • {item.Path}");
+            foreach (var line in item.Details.Split(Environment.NewLine))
+                output.AppendLine("      " + line);
+        }
         if (native.Count == 0) output.AppendLine("  (none found)");
         output.AppendLine();
         output.AppendLine($"Resource entries: {resourceCount}");
@@ -98,13 +102,28 @@ public partial class MainWindow : Window
                digits.ToString().All(char.IsAsciiDigit);
     }
 
-    private static string ReadElfArchitecture(ZipArchive archive, ZipArchiveEntry entry)
+    private static string ReadElfDetails(ZipArchiveEntry entry)
     {
-        using var stream = entry.Open();
-        Span<byte> header = stackalloc byte[64];
-        var read = stream.ReadAtLeast(header, 64, throwOnEndOfStream: false);
-        var info = ElfHeaderInspector.Inspect(header[..read]);
-        return $"{info.FileType} {info.Architecture} ({info.ByteOrder})";
+        const long maximumInspectionSize = 128L * 1024 * 1024;
+        if (entry.Length > maximumInspectionSize)
+            return "Skipped: library exceeds 128 MiB inspection limit";
+        using var input = entry.Open();
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        var report = ElfFileInspector.Inspect(buffer.ToArray());
+        var lines = new List<string>
+        {
+            $"{report.Header.FileType} {report.Header.Architecture} ({report.Header.ByteOrder})",
+            $"Sections: {report.Sections.Count}; symbols: {report.Symbols.Count}"
+        };
+        if (report.Warning is not null) lines.Add("Warning: " + report.Warning);
+        foreach (var section in report.Sections.Take(24))
+            lines.Add($"[{section.Type}] {section.Name} — {FormatBytes((long)Math.Min(section.Size, long.MaxValue))}");
+        if (report.Sections.Count > 24) lines.Add($"… {report.Sections.Count - 24} more sections");
+        foreach (var symbol in report.Symbols.Take(30))
+            lines.Add($"{symbol.Table}: {symbol.Name}");
+        if (report.Symbols.Count > 30) lines.Add($"… {report.Symbols.Count - 30} more symbols (display limit)");
+        return string.Join(Environment.NewLine, lines);
     }
 
     private static string FormatBytes(long bytes)

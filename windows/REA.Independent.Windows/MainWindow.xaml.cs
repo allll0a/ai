@@ -107,6 +107,14 @@ public partial class MainWindow : Window
             output.AppendLine($"Package:      {manifestReport.PackageName ?? "(not declared)"}");
             output.AppendLine($"Version name: {manifestReport.VersionName ?? "(not declared)"}");
             output.AppendLine($"Version code: {manifestReport.VersionCode ?? "(not declared)"}");
+            var sdk = manifestReport.Elements.FirstOrDefault(e => e.Name == "uses-sdk");
+            if (sdk is not null)
+            {
+                string? SdkValue(string key) => sdk.Attributes.FirstOrDefault(a => a.Name == key)?.Value;
+                output.AppendLine($"Minimum SDK: {SdkValue("minSdkVersion") ?? "(not declared)"}");
+                output.AppendLine($"Target SDK:  {SdkValue("targetSdkVersion") ?? "(not declared)"}");
+                output.AppendLine($"Maximum SDK: {SdkValue("maxSdkVersion") ?? "(not declared)"}");
+            }
             output.AppendLine("Elements:");
             foreach (var element in manifestReport.Elements)
             {

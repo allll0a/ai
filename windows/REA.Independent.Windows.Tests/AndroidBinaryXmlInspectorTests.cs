@@ -63,7 +63,7 @@ public class AndroidBinaryXmlInspectorTests
             writer.Write(pool.ToArray());
             writer.Write((ushort)0x0102); writer.Write((ushort)16); writer.Write(76u);
             writer.Write(1u); writer.Write(0xffffffffu);
-            writer.Write(0u); writer.Write((uint)0xffffffff);
+            writer.Write(0u); writer.Write(0u);
             writer.Write((ushort)20); writer.Write((ushort)20); writer.Write((ushort)2);
             writer.Write((ushort)0); writer.Write(0u);
             WriteAttribute(writer, 1, 2);

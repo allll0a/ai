@@ -6,7 +6,8 @@ namespace REA.Independent.Windows;
 
 public sealed record ResourceMapItemInfo(uint NameResourceId, byte DataType, string Value);
 public sealed record ResourceValueInfo(uint ResourceId, string TypeName, string Name, byte DataType, string Value,
-    bool IsComplex = false, uint? ParentResourceId = null, IReadOnlyList<ResourceMapItemInfo>? MapItems = null);
+    bool IsComplex = false, uint? ParentResourceId = null, IReadOnlyList<ResourceMapItemInfo>? MapItems = null,
+    string Configuration = "default");
 public sealed record ResourcePackageInfo(uint Id, string Name, IReadOnlyList<string> TypeNames,
     IReadOnlyList<string> KeyNames, IReadOnlyList<ResourceValueInfo> Values);
 public sealed record AndroidResourceTableReport(IReadOnlyList<string> GlobalStrings,
@@ -92,6 +93,7 @@ public static class AndroidResourceTableInspector
     {
         if (headerSize < 24) throw new InvalidDataException("Truncated resource type header");
         byte typeId = chunk[8], flags = chunk[9];
+        string configuration = ReadConfiguration(chunk, headerSize);
         uint entryCount = U32(chunk, 12), entriesStart = U32(chunk, 16);
         if (entryCount > 200_000 || entriesStart > (ulong)chunk.Length || headerSize > (ulong)chunk.Length)
             throw new InvalidDataException("Invalid resource type offsets");
@@ -158,7 +160,7 @@ public static class AndroidResourceTableInspector
                 string complexName = keyIndex < keyNames.Count ? keyNames[(int)keyIndex] : $"key_{keyIndex}";
                 uint complexId = (packageId << 24) | ((typeId + typeIdOffset) << 16) | index;
                 output.Add(new(complexId, typeName, complexName, 0, $"{mapCount} map item(s)",
-                    true, parentId, mapItems));
+                    true, parentId, mapItems, configuration));
                 if (output.Count > 200_000) throw new InvalidDataException("Resource value limit exceeded");
                 continue;
             }
@@ -172,11 +174,61 @@ public static class AndroidResourceTableInspector
             string name = keyIndex < keyNames.Count ? keyNames[(int)keyIndex] : $"key_{keyIndex}";
             string value = FormatValue(dataType, raw, globals);
             uint resourceId = (packageId << 24) | ((typeId + typeIdOffset) << 16) | index;
-            output.Add(new(resourceId, typeName, name, dataType, value));
+            output.Add(new(resourceId, typeName, name, dataType, value, Configuration: configuration));
             if (output.Count > 200_000) throw new InvalidDataException("Resource value limit exceeded");
         }
     }
 
+    private static string ReadConfiguration(ReadOnlySpan<byte> chunk, uint headerSize)
+    {
+        if (headerSize < 24) return "default";
+        uint configSize = U32(chunk, 20);
+        if (configSize == 0) return "default";
+        if (configSize < 4 || configSize > headerSize - 20)
+            throw new InvalidDataException("Invalid resource configuration size");
+        int size = checked((int)configSize);
+        var parts = new List<string>();
+        ushort mcc = size >= 6 ? U16(chunk, 24) : (ushort)0;
+        ushort mnc = size >= 8 ? U16(chunk, 26) : (ushort)0;
+        if (mcc != 0) parts.Add($"mcc={mcc}");
+        if (mnc != 0) parts.Add($"mnc={mnc}");
+        if (size >= 12)
+        {
+            string language = ReadLocalePart(chunk[28], chunk[29]);
+            string region = ReadLocalePart(chunk[30], chunk[31]);
+            if (language.Length > 0 || region.Length > 0)
+                parts.Add(language + (region.Length > 0 ? "-r" + region : ""));
+        }
+        if (size >= 13)
+        {
+            string orientation = chunk[32] switch { 1 => "port", 2 => "land", 3 => "square", _ => "" };
+            if (orientation.Length > 0) parts.Add(orientation);
+        }
+        if (size >= 16)
+        {
+            ushort density = U16(chunk, 34);
+            if (density != 0) parts.Add($"density={density}dpi");
+        }
+        if (size >= 24)
+        {
+            ushort width = U16(chunk, 40), height = U16(chunk, 42);
+            if (width != 0 || height != 0) parts.Add($"screen={width}x{height}");
+        }
+        if (size >= 28)
+        {
+            ushort sdk = U16(chunk, 44);
+            if (sdk != 0) parts.Add($"sdk={sdk}");
+        }
+        return parts.Count == 0 ? "qualified" : string.Join(", ", parts);
+    }
+
+    private static string ReadLocalePart(byte first, byte second)
+    {
+        if (first == 0 && second == 0) return "";
+        if (first is >= (byte)'a' and <= (byte)'z' && second is >= (byte)'a' and <= (byte)'z')
+            return Encoding.ASCII.GetString([first, second]);
+        return $"x{first:x2}{second:x2}";
+    }
     private static string FormatValue(byte type, uint data, IReadOnlyList<string> globals) => type switch
     {
         0x00 => data == 0 ? "(null)" : $"(null:{data})",

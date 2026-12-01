@@ -7,9 +7,10 @@ namespace REA.Independent.Windows;
 public sealed record DexFieldInfo(string DeclaringType, string Type, string Name);
 public sealed record DexMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters);
 public sealed record DexClassInfo(string Type, string? SuperType, uint AccessFlags, string? SourceFile);
+public sealed record DexDefinedMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters, uint AccessFlags, uint CodeOffset, bool IsDirect);
 public sealed record DexIdentifierReport(IReadOnlyList<string> Strings, IReadOnlyList<string> Types,
     IReadOnlyList<DexFieldInfo> Fields, IReadOnlyList<DexMethodInfo> Methods,
-    IReadOnlyList<DexClassInfo> Classes, string? Warning);
+    IReadOnlyList<DexClassInfo> Classes, IReadOnlyList<DexDefinedMethodInfo> DefinedMethods, string? Warning);
 
 /// <summary>Resolves DEX identifier tables into human-readable descriptors and member signatures.</summary>
 public static class DexIdentifierInspector
@@ -29,8 +30,10 @@ public static class DexIdentifierInspector
             var protos = ReadProtos(data, strings, types);
             var fields = ReadFields(data, strings, types);
             var methods = ReadMethods(data, strings, types, protos);
-            var classes = ReadClasses(data, strings, types);
-            return new(strings, types, fields, methods, classes, null);
+            var classDataOffsets = ReadClassDataOffsets(data);
+            var classes = ReadClasses(data, strings, types, classDataOffsets);
+            var definedMethods = ReadDefinedMethods(data, methods, classes, classDataOffsets);
+            return new(strings, types, fields, methods, classes, definedMethods, null);
         }
         catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
         {
@@ -114,8 +117,17 @@ public static class DexIdentifierInspector
         return result;
     }
 
+    private static uint[] ReadClassDataOffsets(ReadOnlySpan<byte> data)
+    {
+        uint count = U32(data, 0x60), offset = U32(data, 0x64);
+        CheckTable(data, count, offset, 32, "class_defs");
+        var result = new uint[checked((int)count)];
+        for (int i = 0; i < result.Length; i++) result[i] = U32(data, checked((int)offset + i * 32 + 24));
+        return result;
+    }
+
     private static IReadOnlyList<DexClassInfo> ReadClasses(ReadOnlySpan<byte> data,
-        IReadOnlyList<string> strings, IReadOnlyList<string> types)
+        IReadOnlyList<string> strings, IReadOnlyList<string> types, uint[] classDataOffsets)
     {
         uint count = U32(data, 0x60), offset = U32(data, 0x64);
         CheckTable(data, count, offset, 32, "class_defs");
@@ -131,6 +143,66 @@ public static class DexIdentifierInspector
             result[i] = new(type, superType, access, source);
         }
         return result;
+    }
+
+    private static IReadOnlyList<DexDefinedMethodInfo> ReadDefinedMethods(ReadOnlySpan<byte> data,
+        IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<DexClassInfo> classes, uint[] classDataOffsets)
+    {
+        var result = new List<DexDefinedMethodInfo>();
+        for (int classIndex = 0; classIndex < classDataOffsets.Length; classIndex++)
+        {
+            uint offset = classDataOffsets[classIndex];
+            if (offset == 0) continue;
+            if (offset < HeaderLength || offset >= data.Length)
+                throw new InvalidDataException("class_data_off is outside the file");
+            int cursor = checked((int)offset);
+            uint staticFields = ReadUleb128(data, ref cursor);
+            uint instanceFields = ReadUleb128(data, ref cursor);
+            uint directMethods = ReadUleb128(data, ref cursor);
+            uint virtualMethods = ReadUleb128(data, ref cursor);
+            if ((ulong)staticFields + instanceFields > MaximumItems ||
+                (ulong)directMethods + virtualMethods > MaximumItems)
+                throw new InvalidDataException("class_data member count exceeds the safety limit");
+            SkipEncodedFields(data, ref cursor, staticFields);
+            SkipEncodedFields(data, ref cursor, instanceFields);
+            ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, result);
+            ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, result);
+        }
+        return result;
+    }
+
+    private static void SkipEncodedFields(ReadOnlySpan<byte> data, ref int cursor, uint count)
+    {
+        uint index = 0;
+        for (uint i = 0; i < count; i++)
+        {
+            uint delta = ReadUleb128(data, ref cursor);
+            _ = ReadUleb128(data, ref cursor);
+            if (i > 0 && delta == 0) throw new InvalidDataException("encoded field index delta is not increasing");
+            index = checked(index + delta);
+            if (index > MaximumItems) throw new InvalidDataException("encoded field index overflow");
+        }
+    }
+
+    private static void ReadEncodedMethods(ReadOnlySpan<byte> data, ref int cursor, uint count, bool direct,
+        string declaringType, IReadOnlyList<DexMethodInfo> methodIds, List<DexDefinedMethodInfo> output)
+    {
+        uint methodIndex = 0;
+        for (uint i = 0; i < count; i++)
+        {
+            uint delta = ReadUleb128(data, ref cursor);
+            uint access = ReadUleb128(data, ref cursor);
+            uint codeOffset = ReadUleb128(data, ref cursor);
+            if (i > 0 && delta == 0) throw new InvalidDataException("encoded method index delta is not increasing");
+            methodIndex = checked(methodIndex + delta);
+            if (methodIndex >= methodIds.Count) throw new InvalidDataException("encoded method index is outside method_ids");
+            if (codeOffset != 0 && (codeOffset < HeaderLength || codeOffset > (uint)(data.Length - 16) || (codeOffset & 3) != 0))
+                throw new InvalidDataException("code_off does not point to a valid code_item header");
+            var method = methodIds[checked((int)methodIndex)];
+            if (!string.Equals(method.DeclaringType, declaringType, StringComparison.Ordinal))
+                throw new InvalidDataException("encoded method declaring class does not match class_data");
+            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct));
+        }
     }
 
     private static string[] ReadTypeList(ReadOnlySpan<byte> data, uint offset, IReadOnlyList<string> types)
@@ -217,6 +289,6 @@ public static class DexIdentifierInspector
     private static uint U32(ReadOnlySpan<byte> data, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
 
-    private static DexIdentifierReport Invalid(string warning) => new([], [], [], [], [], warning);
+    private static DexIdentifierReport Invalid(string warning) => new([], [], [], [], [], [], warning);
     private sealed record Proto(string ReturnType, IReadOnlyList<string> Parameters);
 }

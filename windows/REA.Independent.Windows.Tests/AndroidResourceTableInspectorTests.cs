@@ -160,8 +160,10 @@ public class AndroidResourceTableInspectorTests
         bytes[type + 68] = 2; // round
         bytes[type + 69] = 0x0a; // wide color gamut and high dynamic range
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 80, 2), 8);
-        bytes[type + 83] = 0x10;
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 84, 4), 7);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 84, 4), 0); // key index
+        bytes[type + 88] = 8; // Res_value size
+        bytes[type + 90] = 0x10; // integer data type
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 92, 4), 7);
 
         var report = AndroidResourceTableInspector.Inspect(bytes);
         Assert.Null(report.Warning);

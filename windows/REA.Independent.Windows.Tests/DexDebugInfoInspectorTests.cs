@@ -27,7 +27,7 @@ public sealed class DexDebugInfoInspectorTests
     [Fact]
     public void RejectsOutOfRangeParameterNameIndex()
     {
-        byte[] bytes = CreateDex(1, 2, 0);
+        byte[] bytes = CreateDex(1, 1, 2, 0);
         var report = DexDebugInfoInspector.Inspect(bytes, 0x70, ["only"], [], 1, 1);
         Assert.Contains("parameter name index", report.Warning);
     }
@@ -43,7 +43,7 @@ public sealed class DexDebugInfoInspectorTests
     [Fact]
     public void RequiresEndSequence()
     {
-        byte[] bytes = CreateDex(1, 0, 1);
+        byte[] bytes = CreateDex(1, 0, 0x07);
         var report = DexDebugInfoInspector.Inspect(bytes, 0x70, [], [], 1, 1);
         Assert.Contains("no END_SEQUENCE", report.Warning);
     }

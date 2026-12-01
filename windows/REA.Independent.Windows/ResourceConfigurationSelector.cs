@@ -268,7 +268,9 @@ public static class ResourceConfigurationSelector
         string.Equals(left.UiMode, right.UiMode, StringComparison.Ordinal) &&
         left.RoundScreen == right.RoundScreen &&
         left.WideColorGamut == right.WideColorGamut &&
-        left.HighDynamicRange == right.HighDynamicRange &&\n        left.MobileCountryCode == right.MobileCountryCode &&\n        left.MobileNetworkCode == right.MobileNetworkCode &&
+        left.HighDynamicRange == right.HighDynamicRange &&
+        left.MobileCountryCode == right.MobileCountryCode &&
+        left.MobileNetworkCode == right.MobileNetworkCode &&
         left.NightMode == right.NightMode &&
         left.SdkVersion == right.SdkVersion &&
         left.SmallestWidthDp == right.SmallestWidthDp &&
@@ -350,5 +352,6 @@ public static class ResourceConfigurationSelector
     private sealed record ParsedConfiguration(string? Locale, string? Orientation, bool? NightMode,
         int? SdkVersion, int? SmallestWidthDp, int? ScreenWidthDp, int? ScreenHeightDp,
         DensityKind DensityKind, int? DensityDpi, string? LayoutDirection, string? ScreenSize,
-        bool? LongScreen, string? UiMode, bool? RoundScreen, IReadOnlyList<string> Unsupported);
+        bool? LongScreen, string? UiMode, bool? RoundScreen, bool? WideColorGamut,
+        bool? HighDynamicRange, int? MobileCountryCode, int? MobileNetworkCode, IReadOnlyList<string> Unsupported);
 }

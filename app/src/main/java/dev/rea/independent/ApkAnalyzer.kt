@@ -12,14 +12,16 @@ data class ApkReport(
     val versionName: String, val versionCode: Long, val minSdk: Int?,
     val targetSdk: Int?, val requestedPermissions: List<String>,
     val dexFiles: List<String>, val nativeLibraries: List<String>,
-    val resourceFileCount: Int, val sha256: String
+    val resourceFileCount: Int, val sha256: String,
+    val signingCertificateSha256: List<String>
 )
 
 class ApkAnalyzer(private val context: Context) {
     @Suppress("DEPRECATION")
     fun analyze(apk: File): ApkReport {
         require(apk.isFile && apk.length() > 0L) { "The selected APK is empty or unavailable." }
-        val flags = PackageManager.GET_PERMISSIONS
+        val flags = PackageManager.GET_PERMISSIONS or
+            if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val info: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
             context.packageManager.getPackageArchiveInfo(apk.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
@@ -36,6 +38,15 @@ class ApkAnalyzer(private val context: Context) {
                 digest.update(buffer, 0, count)
             }
         }
+        val signerBytes = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
+        } else {
+            info.signatures?.map { it.toByteArray() }.orEmpty()
+        }
+        val signerFingerprints = signerBytes.map { bytes ->
+            MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString(":") { "%02X".format(it) }
+        }.distinct().sorted()
         val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         return ApkReport(
             fileName = apk.name, fileSizeBytes = apk.length(),
@@ -45,7 +56,8 @@ class ApkAnalyzer(private val context: Context) {
             requestedPermissions = info.requestedPermissions?.toList().orEmpty().sorted(),
             dexFiles = inventory.dexFiles, nativeLibraries = inventory.nativeLibraries,
             resourceFileCount = inventory.resourceFileCount,
-            sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            sha256 = digest.digest().joinToString("") { "%02x".format(it) },
+            signingCertificateSha256 = signerFingerprints
         )
     }
 }

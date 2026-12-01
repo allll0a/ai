@@ -58,7 +58,9 @@ public partial class MainWindow : Window
             UiModeBox.SelectedIndex > 0 ? (UiModeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() : null,
             RoundScreenBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null },
             WideColorBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null },
-            HdrBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null });
+            HdrBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null },
+            Number(MccBox.Text),
+            Number(MncBox.Text));
     }
 
     private static string Analyze(string path, ResourceConfigurationRequest resourceRequest)
@@ -182,7 +184,8 @@ public partial class MainWindow : Window
             $"layout={resourceRequest.LayoutDirection ?? "(unset)"}, screenSize={resourceRequest.ScreenSize ?? "(unset)"}, " +
             $"longScreen={resourceRequest.LongScreen?.ToString() ?? "(unset)"}, " +
             $"uiMode={resourceRequest.UiMode ?? "(any)"}, roundScreen={resourceRequest.RoundScreen?.ToString() ?? "(any)"}, " +
-            $"wideColor={resourceRequest.WideColorGamut?.ToString() ?? "(any)"}, hdr={resourceRequest.HighDynamicRange?.ToString() ?? "(any)"}");
+            $"wideColor={resourceRequest.WideColorGamut?.ToString() ?? "(any)"}, hdr={resourceRequest.HighDynamicRange?.ToString() ?? "(any)"}, " +
+            $"mcc={resourceRequest.MobileCountryCode?.ToString() ?? "(any)"}, mnc={resourceRequest.MobileNetworkCode?.ToString() ?? "(any)"}");
         if (resourceReport is null || resourceReport.Warning is not null)
             output.AppendLine("Preview unavailable because the resource table could not be decoded.");
         else

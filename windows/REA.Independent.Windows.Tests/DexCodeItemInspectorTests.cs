@@ -71,6 +71,45 @@ public sealed class DexCodeItemInspectorTests
         Assert.Contains("try_item instruction range exceeds", report.Warning);
     }
 
+    [Fact]
+    public void DecodesPackedSwitchPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0100, 1, 5, 0, 2, 0), 112);
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("packed-switch-payload", Assert.Single(report.Instructions).Mnemonic);
+        Assert.Contains("first_key=5", report.Instructions[0].Operands);
+        Assert.Contains("targets=[2]", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void DecodesSparseSwitchPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0200, 1, 7, 0, 3, 0), 112);
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("sparse-switch-payload", Assert.Single(report.Instructions).Mnemonic);
+        Assert.Contains("keys=[7]", report.Instructions[0].Operands);
+        Assert.Contains("targets=[3]", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void DecodesFillArrayDataPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0300, 1, 3, 0, 0x2211, 0x0033), 112);
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("fill-array-data-payload", Assert.Single(report.Instructions).Mnemonic);
+        Assert.Contains("element_width=1", report.Instructions[0].Operands);
+        Assert.Contains("3 elements (3 bytes)", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void StopsSafelyAtTruncatedSwitchPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0100, 2, 5, 0), 112);
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("payload exceeds instruction array", report.Note);
+        Assert.Null(report.Warning);
+    }
+
     private static byte[] CreateCodeItem(params ushort[] instructions)
     {
         var bytes = new byte[checked(128 + instructions.Length * 2)];

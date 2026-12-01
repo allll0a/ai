@@ -186,6 +186,7 @@ public static class ResourceConfigurationSelector
         bool? longScreen = null, roundScreen = null, wideColorGamut = null, highDynamicRange = null;
         string? uiMode = null;
         bool? night = null;
+        int? mobileCountryCode = null, mobileNetworkCode = null;
         int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null, densityDpi = null;
         DensityKind densityKind = DensityKind.Default;
         var unsupported = new List<string>();
@@ -205,7 +206,9 @@ public static class ResourceConfigurationSelector
             else if (token is "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset") uiMode = token;
             else if (token == "night") night = true;
             else if (token == "notnight") night = false;
-            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;\n            else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;\n            else if (token.StartsWith("sdk=", StringComparison.Ordinal))
+            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;\n            else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;\n            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;
+            else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;
+            else if (token.StartsWith("sdk=", StringComparison.Ordinal))
             {
                 var version = token[4..].Split('.')[0];
                 if (int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)) sdk = parsed;
@@ -235,9 +238,7 @@ public static class ResourceConfigurationSelector
             }
             else if (token == "qualified") { /* Empty known configuration payload: treat as default. */ }
             else if (IsLocale(token)) locale = token;
-            else if (token.StartsWith("mcc=", StringComparison.Ordinal) ||
-                     token.StartsWith("mnc=", StringComparison.Ordinal) ||
-                     token.StartsWith("screen=", StringComparison.Ordinal) ||
+            else if (token.StartsWith("screen=", StringComparison.Ordinal) ||
                      token.StartsWith("script=", StringComparison.Ordinal) ||
                      token.StartsWith("variant=", StringComparison.Ordinal) ||
                      token is "qualified")

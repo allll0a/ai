@@ -1,8 +1,8 @@
 # REA Independent for Windows
 
-The initial Windows desktop client is a native WPF application targeting .NET 8.
+The primary desktop client is a native WPF application targeting .NET 8.
 
-## Build
+## Build and run
 
 On Windows with the .NET 8 SDK:
 
@@ -11,11 +11,21 @@ dotnet build windows/REA.Independent.Windows/REA.Independent.Windows.csproj -c R
 dotnet run --project windows/REA.Independent.Windows/REA.Independent.Windows.csproj
 ```
 
+## Test
+
+```powershell
+dotnet test windows/REA.Independent.Windows.Tests/REA.Independent.Windows.Tests.csproj -c Release
+```
+
+The Windows CI workflow runs the unit tests, builds the app, publishes a self-contained win-x64 single-file application, and uploads it as the `rea-independent-windows-x64` artifact.
+
 ## Current Windows milestone
 
 - Select a local APK with a native Windows file picker.
 - Calculate APK SHA-256.
 - Inventory DEX entries, native library paths, ABI directories and resource entries.
-- Read ELF identification and machine type for common Android native architectures.
+- Inspect ELF identification, 32/64-bit class, byte order and machine architecture (ARM, AArch64, x86, x86-64, RISC-V and additional machine IDs).
 
-This is an initial Windows APK-inspection shell, not yet a full REA replacement. Android binary XML/resources, DEX disassembly/decompilation and full ELF section/symbol inspection remain planned.
+## Scope
+
+This remains an early APK-inspection tool, not a full REA replacement. Android binary manifest/resources decoding, DEX disassembly/decompilation, full ELF sections/symbols, APK signature verification and ADB/logcat integration are not implemented yet.

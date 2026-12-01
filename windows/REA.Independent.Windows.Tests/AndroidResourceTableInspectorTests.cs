@@ -122,7 +122,7 @@ public class AndroidResourceTableInspectorTests
     [Fact]
     public void RetainsResourceConfigurationQualifiers()
     {
-        byte[] bytes = new byte[12 + 284 + 76];
+        byte[] bytes = new byte[12 + 284 + 96];
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0, 2), 0x0002);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(2, 2), 12);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), (uint)bytes.Length);
@@ -130,16 +130,16 @@ public class AndroidResourceTableInspectorTests
         int package = 12;
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package, 2), 0x0200);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package + 2, 2), 284);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 4, 4), 360);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 4, 4), 380);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 8, 4), 0x7f);
         int type = package + 284;
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type, 2), 0x0201);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 2, 2), 56);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 4, 4), 76);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 2, 2), 76);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 4, 4), 96);
         bytes[type + 8] = 1;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 12, 4), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 16, 4), 60);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 20, 4), 36);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 16, 4), 80);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 20, 4), 56);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 24, 2), 310);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 26, 2), 260);
         bytes[type + 28] = (byte)'e'; bytes[type + 29] = (byte)'n';
@@ -152,12 +152,18 @@ public class AndroidResourceTableInspectorTests
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 50, 2), 600);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 52, 2), 720);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 54, 2), 1280);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 56, 4), 0);
+        bytes[type + 56] = (byte)'L'; bytes[type + 57] = (byte)'a';
+        bytes[type + 58] = (byte)'t'; bytes[type + 59] = (byte)'n';
+        bytes[type + 60] = (byte)'P'; bytes[type + 61] = (byte)'O';
+        bytes[type + 62] = (byte)'S'; bytes[type + 63] = (byte)'I';
+        bytes[type + 64] = (byte)'X';
+        bytes[type + 68] = 2; // round
+        bytes[type + 69] = 0x0a; // wide color gamut and high dynamic range
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 60, 2), 8);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 64, 4), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 68, 2), 8);
-        bytes[type + 71] = 0x10;
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 72, 4), 7);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 80, 2), 8);
+        bytes[type + 83] = 0x10;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 84, 4), 7);
 
         var report = AndroidResourceTableInspector.Inspect(bytes);
         Assert.Null(report.Warning);
@@ -176,6 +182,11 @@ public class AndroidResourceTableInspectorTests
         Assert.Contains("sw600dp", value.Configuration);
         Assert.Contains("w720dp", value.Configuration);
         Assert.Contains("h1280dp", value.Configuration);
+        Assert.Contains("script=Latn", value.Configuration);
+        Assert.Contains("variant=POSIX", value.Configuration);
+        Assert.Contains("round", value.Configuration);
+        Assert.Contains("widecg", value.Configuration);
+        Assert.Contains("highdr", value.Configuration);
     }
     [Fact]
     public void RejectsNonResourceAndTruncatedTables()

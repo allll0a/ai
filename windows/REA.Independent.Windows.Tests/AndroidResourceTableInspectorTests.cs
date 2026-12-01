@@ -112,7 +112,7 @@ public class AndroidResourceTableInspectorTests
         Assert.Null(report.Warning);
         var resource = Assert.Single(Assert.Single(report.Packages).Values);
         Assert.True(resource.IsComplex);
-        Assert.Equal(0x7f010000u, resource.ParentResourceId);
+        Assert.Equal((uint?)0x7f010000u, resource.ParentResourceId);
         Assert.Equal("1 map item(s)", resource.Value);
         var map = Assert.Single(resource.MapItems!);
         Assert.Equal(0x01010000u, map.NameResourceId);

@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - name: Run Windows unit tests
+        run: dotnet test windows/REA.Independent.Windows.Tests/REA.Independent.Windows.Tests.csproj --configuration Release
       - name: Build Windows desktop app
         run: dotnet build windows/REA.Independent.Windows/REA.Independent.Windows.csproj --configuration Release
       - name: Publish portable Windows x64 app

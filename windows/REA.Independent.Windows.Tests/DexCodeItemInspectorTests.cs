@@ -101,7 +101,7 @@ public sealed class DexCodeItemInspectorTests
     public void DecodesArithmeticLiteralInstructionsWithSignedValues()
     {
         var report = DexCodeItemInspector.Inspect(
-            CreateCodeItem(0x02d0, 0xaff9, 0x03d8, 0x80fe), 112);
+            CreateCodeItem(0xa2d0, 0xfff9, 0x03d8, 0xfefe), 112);
 
         Assert.True(report.DisassemblyComplete);
         Assert.Equal("add-int/lit16", report.Instructions[0].Mnemonic);

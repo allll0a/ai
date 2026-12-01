@@ -54,7 +54,7 @@ public static class ResourceConfigurationSelector
                 if (!string.Equals(candidateParts[0], requestedParts[0], StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (candidateParts.Length > 1 &&
-                    (requestedParts.Length < 2 || !string.Equals(candidateParts[1], requestedParts[1], StringComparison.OrdinalIgnoreCase)))
+                    (requestedParts.Length < 2 || !string.Equals(candidateParts[1].TrimStart('r'), requestedParts[1], StringComparison.OrdinalIgnoreCase)))
                     continue;
             }
             if (config.Orientation is not null &&

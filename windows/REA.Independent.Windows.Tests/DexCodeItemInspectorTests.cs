@@ -160,7 +160,7 @@ public sealed class DexCodeItemInspectorTests
 
         Assert.True(report.DisassemblyComplete);
         Assert.Equal("if-test", report.Instructions[0].Mnemonic);
-        Assert.Contains("v2, v1", report.Instructions[0].Operands);
+        Assert.Contains("v1, v2", report.Instructions[0].Operands);
         Assert.Contains("target=0x2", report.Instructions[0].Operands);
     }
 

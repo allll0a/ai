@@ -125,6 +125,11 @@ public partial class MainWindow : Window
                 output.AppendLine($"  {package.Name} (0x{package.Id:x2})");
                 output.AppendLine($"    Types ({package.TypeNames.Count}): {string.Join(", ", package.TypeNames.Take(60))}");
                 output.AppendLine($"    Keys ({package.KeyNames.Count}): {string.Join(", ", package.KeyNames.Take(60))}");
+                output.AppendLine($"    Simple values decoded: {package.Values.Count}");
+                foreach (var resource in package.Values.Take(100))
+                    output.AppendLine($"      0x{resource.ResourceId:x8} {resource.TypeName}/{resource.Name} = {resource.Value}");
+                if (package.Values.Count > 100)
+                    output.AppendLine($"      … {package.Values.Count - 100} more values");
             }
         }
         output.AppendLine();
@@ -172,7 +177,7 @@ public partial class MainWindow : Window
             }
         }
         output.AppendLine();
-        output.AppendLine("Limitations: resource-table decoding, DEX disassembly/decompilation,");
+        output.AppendLine("Limitations: complex resource maps/configuration variants, DEX disassembly/decompilation,");
         output.AppendLine("APK signature verification and ADB/logcat integration are not implemented yet.");
         return output.ToString();
     }

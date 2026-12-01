@@ -26,7 +26,8 @@ The Windows CI workflow runs the unit tests, builds the app, publishes a self-co
 - Inventory DEX entries, native library paths, ABI directories and resource entries.
 - Inspect ELF identification, 32/64-bit class, byte order and machine architecture; parse section headers, section names, symbol tables and dynamic symbol names with bounds validation.
 - Decode core Android binary XML manifest string pools, element trees and typed attributes; report package/version, SDK levels, declared permissions and app components.
+- Inspect `resources.arsc` table headers, global string pools, package names, and package type/key string pools with bounds checks.
 
 ## Scope
 
-This remains an early APK-inspection tool, not a full REA replacement. Resource-table (`resources.arsc`) decoding, DEX disassembly/decompilation, APK signature verification and ADB/logcat integration are not implemented yet. Binary XML support intentionally covers common chunks and typed values, not every Android resource encoding.
+This remains an early APK-inspection tool, not a full REA replacement. Full resource-value/configuration resolution from `resources.arsc`, DEX disassembly/decompilation, APK signature verification and ADB/logcat integration are not implemented yet. The resource-table reader currently reports metadata/string pools, not resolved resource values. Binary XML support intentionally covers common chunks and typed values, not every Android resource encoding.

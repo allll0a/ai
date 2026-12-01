@@ -1,0 +1,69 @@
+using REA.Independent.Windows;
+using Xunit;
+
+namespace REA.Independent.Windows.Tests;
+
+public class ResourceConfigurationSelectorTests
+{
+    private static ResourceValueInfo Candidate(string configuration, string value) =>
+        new(0x7f010001, "string", "title", 0x03, value, Configuration: configuration);
+
+    [Fact]
+    public void PrefersExactLocaleAndOrientationOverDefaultFallback()
+    {
+        var candidates = new[]
+        {
+            Candidate("default", "default"),
+            Candidate("en-rUS, port", "localized-portrait"),
+            Candidate("en-rUS, land", "localized-landscape"),
+            Candidate("fr-rFR", "french")
+        };
+
+        var result = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest("en-US", "portrait"));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("localized-portrait", result.Selected!.Value);
+        Assert.Equal(3, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void UsesHighestCompatibleSdkAndRejectsFutureSdk()
+    {
+        var candidates = new[]
+        {
+            Candidate("default", "base"),
+            Candidate("sdk=29", "android-10"),
+            Candidate("sdk=35", "future")
+        };
+
+        var result = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(SdkVersion: 33));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("android-10", result.Selected!.Value);
+        Assert.Equal(2, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void RefusesToGuessWhenUnsupportedQualifierIsPresent()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("default", "base"), Candidate("density=240dpi", "hdpi")],
+            new ResourceConfigurationRequest());
+
+        Assert.Null(result.Selected);
+        Assert.Contains("density=240dpi", result.Warning);
+    }
+
+    [Fact]
+    public void RejectsCandidatesFromDifferentResourceIds()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("default", "one"), Candidate("default", "two") with { ResourceId = 0x7f010002 }],
+            new ResourceConfigurationRequest());
+
+        Assert.Null(result.Selected);
+        Assert.Contains("same resource ID", result.Warning);
+    }
+}

@@ -217,9 +217,58 @@ public static class AndroidResourceTableInspector
         if (size >= 28)
         {
             ushort sdk = U16(chunk, 44);
-            if (sdk != 0) parts.Add($"sdk={sdk}");
+            ushort minor = U16(chunk, 46);
+            if (sdk != 0) parts.Add($"sdk={sdk}" + (minor != 0 ? $".{minor}" : ""));
+        }
+        if (size >= 29)
+        {
+            byte layout = chunk[48];
+            string screenSize = (layout & 0x0f) switch { 1 => "small", 2 => "normal", 3 => "large", 4 => "xlarge", _ => "" };
+            if (screenSize.Length > 0) parts.Add(screenSize);
+            string direction = (layout & 0xc0) switch { 0x40 => "ldltr", 0x80 => "ldrtl", _ => "" };
+            if (direction.Length > 0) parts.Add(direction);
+            string screenLong = (layout & 0x30) switch { 0x10 => "notlong", 0x20 => "long", _ => "" };
+            if (screenLong.Length > 0) parts.Add(screenLong);
+        }
+        if (size >= 30)
+        {
+            byte uiMode = chunk[49];
+            string mode = (uiMode & 0x0f) switch { 1 => "desk", 2 => "car", 3 => "television", 4 => "appliance", 5 => "watch", 6 => "vrheadset", _ => "" };
+            if (mode.Length > 0) parts.Add(mode);
+            string night = (uiMode & 0x30) switch { 0x10 => "notnight", 0x20 => "night", _ => "" };
+            if (night.Length > 0) parts.Add(night);
+        }
+        if (size >= 32)
+        {
+            ushort smallestWidth = U16(chunk, 50);
+            if (smallestWidth != 0) parts.Add($"sw{smallestWidth}dp");
+        }
+        if (size >= 36)
+        {
+            ushort widthDp = U16(chunk, 52), heightDp = U16(chunk, 54);
+            if (widthDp != 0) parts.Add($"w{widthDp}dp");
+            if (heightDp != 0) parts.Add($"h{heightDp}dp");
+        }
+        if (size >= 48)
+        {
+            string script = ReadAsciiField(chunk.Slice(56, 4));
+            if (script.Length > 0) parts.Add($"script={script}");
+        }
+        if (size >= 56)
+        {
+            string variant = ReadAsciiField(chunk.Slice(68, 8));
+            if (variant.Length > 0) parts.Add($"variant={variant}");
         }
         return parts.Count == 0 ? "qualified" : string.Join(", ", parts);
+    }
+
+    private static string ReadAsciiField(ReadOnlySpan<byte> bytes)
+    {
+        int length = bytes.IndexOf((byte)0);
+        if (length < 0) length = bytes.Length;
+        for (int i = 0; i < length; i++)
+            if (bytes[i] < 0x21 || bytes[i] > 0x7e) return "";
+        return Encoding.ASCII.GetString(bytes[..length]);
     }
 
     private static string ReadLocalePart(byte first, byte second)

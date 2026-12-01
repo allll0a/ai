@@ -25,8 +25,8 @@ The Windows CI workflow runs the unit tests, builds the app, publishes a self-co
 - Calculate APK SHA-256.
 - Inventory DEX entries, native library paths, ABI directories and resource entries.
 - Inspect ELF identification, 32/64-bit class, byte order and machine architecture; parse section headers, section names, symbol tables and dynamic symbol names with bounds validation.
-- Decode the core Android binary XML manifest string pool, element tree and typed attributes; report package and version metadata.
+- Decode core Android binary XML manifest string pools, element trees and typed attributes; report package/version, SDK levels, declared permissions and app components.
 
 ## Scope
 
-This remains an early APK-inspection tool, not a full REA replacement. Android binary manifest/resources decoding, DEX disassembly/decompilation, full ELF sections/symbols, APK signature verification and ADB/logcat integration are not implemented yet.
+This remains an early APK-inspection tool, not a full REA replacement. Resource-table (`resources.arsc`) decoding, DEX disassembly/decompilation, APK signature verification and ADB/logcat integration are not implemented yet. Binary XML support intentionally covers common chunks and typed values, not every Android resource encoding.

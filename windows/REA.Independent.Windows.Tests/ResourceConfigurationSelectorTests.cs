@@ -66,4 +66,35 @@ public class ResourceConfigurationSelectorTests
         Assert.Null(result.Selected);
         Assert.Contains("same resource ID", result.Warning);
     }
+
+    [Fact]
+    public void PrefersLargestCompatibleDpScreenConfiguration()
+    {
+        var candidates = new[]
+        {
+            Candidate("default", "base"),
+            Candidate("sw320dp", "compact"),
+            Candidate("sw600dp", "tablet"),
+            Candidate("sw720dp", "large-tablet"),
+            Candidate("w700dp, h900dp", "bounded")
+        };
+
+        var result = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(SmallestWidthDp: 650, ScreenWidthDp: 800, ScreenHeightDp: 1000));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("tablet", result.Selected!.Value);
+        Assert.Equal(4, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void RequiresRequestedDpDimensionsForQualifiedCandidates()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("default", "base"), Candidate("sw600dp", "tablet")],
+            new ResourceConfigurationRequest());
+
+        Assert.Equal("base", result.Selected!.Value);
+        Assert.Single(result.MatchingCandidates);
+    }
 }

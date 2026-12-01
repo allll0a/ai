@@ -205,8 +205,10 @@ public partial class MainWindow : Window
         using var input = entry.Open();
         using var buffer = new MemoryStream();
         input.CopyTo(buffer);
-        var report = DexHeaderInspector.Inspect(buffer.ToArray());
+        var bytes = buffer.ToArray();
+        var report = DexHeaderInspector.Inspect(bytes);
         if (report.Warning is not null) return "Warning: " + report.Warning;
+        var identifiers = DexIdentifierInspector.Inspect(bytes);
         var lines = new List<string>
         {
             $"DEX version: {report.Version}; declared size: {FormatBytes(report.FileSize)}",
@@ -218,6 +220,26 @@ public partial class MainWindow : Window
         lines.Add($"Map items: {report.MapItems.Count}");
         foreach (var item in report.MapItems)
             lines.Add($"  {item.Name}: {item.Count:N0} (offset 0x{item.Offset:x})");
+        lines.Add("Resolved identifiers:");
+        if (identifiers.Warning is not null)
+            lines.Add("  Warning: " + identifiers.Warning);
+        else
+        {
+            lines.Add($"  Types ({identifiers.Types.Count}):");
+            foreach (var type in identifiers.Types.Take(60)) lines.Add("    " + type);
+            if (identifiers.Types.Count > 60) lines.Add($"    … {identifiers.Types.Count - 60} more");
+            lines.Add($"  Classes ({identifiers.Classes.Count}):");
+            foreach (var item in identifiers.Classes.Take(60))
+                lines.Add($"    {item.Type}" + (item.SuperType is null ? "" : " extends " + item.SuperType) +
+                          $" [access=0x{item.AccessFlags:x}]" +
+                          (item.SourceFile is null ? "" : $" — {item.SourceFile}"));
+            lines.Add($"  Fields ({identifiers.Fields.Count}):");
+            foreach (var item in identifiers.Fields.Take(60))
+                lines.Add($"    {item.DeclaringType} {item.Name}: {item.Type}");
+            lines.Add($"  Methods ({identifiers.Methods.Count}):");
+            foreach (var item in identifiers.Methods.Take(100))
+                lines.Add($"    {item.DeclaringType}->{item.Name}({string.Join(", ", item.Parameters)}): {item.ReturnType}");
+        }
         return string.Join(Environment.NewLine, lines);
     }
     private static string ReadElfDetails(ZipArchiveEntry entry)

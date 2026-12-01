@@ -207,7 +207,9 @@ public static class AndroidResourceTableInspector
         if (size >= 16)
         {
             ushort density = U16(chunk, 34);
-            if (density != 0) parts.Add($"density={density}dpi");
+            if (density == 0xffff) parts.Add("nodpi");
+            else if (density == 0xfffe) parts.Add("anydpi");
+            else if (density != 0) parts.Add($"density={density}dpi");
         }
         if (size >= 24)
         {

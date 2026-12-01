@@ -95,6 +95,7 @@ public static class DexCodeItemInspector
     private static IReadOnlyList<DexInstructionInfo> Decode(ushort[] words, out bool complete, out string? note)
     {
         var result = new List<DexInstructionInfo>();
+        var branchTargets = new List<(uint Source, long Target, string Mnemonic)>();
         int pc = 0;
         complete = true;
         note = null;
@@ -206,12 +207,23 @@ public static class DexCodeItemInspector
                     width = 1; mnemonic = op == 0x1d ? "monitor-enter" : op == 0x1e ? "monitor-exit" : "throw";
                     operands = $"v{a}"; break;
                 case 0x28:
-                    width = 1; mnemonic = "goto"; operands = ((sbyte)a).ToString(); break;
+                    width = 1; mnemonic = "goto";
+                    int gotoOffset = (sbyte)a;
+                    long gotoTarget = (long)pc + gotoOffset;
+                    branchTargets.Add(((uint)pc, gotoTarget, mnemonic));
+                    operands = $"offset={gotoOffset}, target=0x{gotoTarget:x}"; break;
                 case 0x29:
-                    width = 2; mnemonic = "goto/16"; operands = ((short)Need(words, pc, 1)).ToString(); break;
+                    width = 2; mnemonic = "goto/16";
+                    int goto16Offset = (short)Need(words, pc, 1);
+                    long goto16Target = (long)pc + goto16Offset;
+                    branchTargets.Add(((uint)pc, goto16Target, mnemonic));
+                    operands = $"offset={goto16Offset}, target=0x{goto16Target:x}"; break;
                 case 0x2a:
                     width = 3; mnemonic = "goto/32";
-                    operands = unchecked((int)((uint)Need(words, pc, 1) | ((uint)Need(words, pc, 2) << 16))).ToString(); break;
+                    int goto32Offset = ReadInt32(words, pc + 1);
+                    long goto32Target = (long)pc + goto32Offset;
+                    branchTargets.Add(((uint)pc, goto32Target, mnemonic));
+                    operands = $"offset={goto32Offset}, target=0x{goto32Target:x}"; break;
                 case 0x26: case 0x2b: case 0x2c:
                 {
                     width = 3;
@@ -231,10 +243,16 @@ public static class DexCodeItemInspector
                 }
                 case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
                     width = 2; mnemonic = "if-test";
-                    operands = $"v{b}, v{c}, {unchecked((short)Need(words, pc, 1))}"; break;
+                    int ifOffset = (short)Need(words, pc, 1);
+                    long ifTarget = (long)pc + ifOffset;
+                    branchTargets.Add(((uint)pc, ifTarget, mnemonic));
+                    operands = $"v{c}, v{b}, offset={ifOffset}, target=0x{ifTarget:x}"; break;
                 case 0x38: case 0x39: case 0x3a: case 0x3b: case 0x3c: case 0x3d:
                     width = 2; mnemonic = "if-testz";
-                    operands = $"v{a}, {unchecked((short)Need(words, pc, 1))}"; break;
+                    int ifZeroOffset = (short)Need(words, pc, 1);
+                    long ifZeroTarget = (long)pc + ifZeroOffset;
+                    branchTargets.Add(((uint)pc, ifZeroTarget, mnemonic));
+                    operands = $"v{a}, offset={ifZeroOffset}, target=0x{ifZeroTarget:x}"; break;
                 case >= 0x6e and <= 0x72:
                     width = 3; mnemonic = new[] { "invoke-virtual", "invoke-super", "invoke-direct", "invoke-static", "invoke-interface" }[op - 0x6e];
                     operands = $"method@{Need(words, pc, 1)}, regs=0x{Need(words, pc, 2):x4}"; break;
@@ -304,6 +322,22 @@ public static class DexCodeItemInspector
             }
             result.Add(new((uint)pc, op, mnemonic, operands, width));
             pc += width;
+        }
+        if (complete && branchTargets.Count > 0)
+        {
+            var instructionStarts = result
+                .Where(item => item.Mnemonic is not ("packed-switch-payload" or "sparse-switch-payload" or "fill-array-data-payload"))
+                .Select(item => (long)item.Address)
+                .ToHashSet();
+            foreach (var branch in branchTargets)
+            {
+                if (branch.Target < 0 || branch.Target >= words.Length || !instructionStarts.Contains(branch.Target))
+                {
+                    complete = false;
+                    note = $"Invalid {branch.Mnemonic} target 0x{branch.Target:x} from code-unit address 0x{branch.Source:x}; target must be an instruction boundary";
+                    return result;
+                }
+            }
         }
         return result;
     }

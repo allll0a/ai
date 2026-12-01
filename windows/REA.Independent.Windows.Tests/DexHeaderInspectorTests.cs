@@ -98,7 +98,7 @@ public sealed class DexHeaderInspectorTests
     public void RejectsMapListEntryThatPointsElsewhere()
     {
         var bytes = new byte[128];
-        "dex\\n035\\0"u8.CopyTo(bytes);
+        "dex\n035\0"u8.CopyTo(bytes);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x20), 128);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x24), 112);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x28), 0x12345678);

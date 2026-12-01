@@ -277,7 +277,7 @@ public static class DexCodeItemInspector
                         "rem-int/lit16", "and-int/lit16", "or-int/lit16", "xor-int/lit16"];
                     mnemonic = names[op - 0xd0];
                     ushort literalWord = Need(words, pc, 1);
-                    operands = $"v{a}, v{b}, {(short)literalWord}";
+                    operands = $"v{c}, v{b}, {(short)literalWord}";
                     break;
                 }
                 case >= 0xd8 and <= 0xe2:

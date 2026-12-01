@@ -49,12 +49,14 @@ public static class ResourceConfigurationSelector
             if (config.Locale is not null)
             {
                 if (requestedLocale is null) continue;
-                var requestedParts = requestedLocale.Split('-', 2);
-                var candidateParts = config.Locale.Split('-', 2);
-                if (!string.Equals(candidateParts[0], requestedParts[0], StringComparison.OrdinalIgnoreCase))
+                var requestedParts = requestedLocale.Split('-', 2, StringSplitOptions.None);
+                string candidateLanguage = config.Locale.Length >= 2 ? config.Locale[..2] : config.Locale;
+                int candidateRegionMarker = config.Locale.IndexOf("-r", StringComparison.Ordinal);
+                string? candidateRegion = candidateRegionMarker == 2 ? config.Locale[(candidateRegionMarker + 2)..] : null;
+                if (!string.Equals(candidateLanguage, requestedParts[0], StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (candidateParts.Length > 1 &&
-                    (requestedParts.Length < 2 || !string.Equals(candidateParts[1].TrimStart('r'), requestedParts[1], StringComparison.OrdinalIgnoreCase)))
+                if (candidateRegion is not null &&
+                    (requestedParts.Length < 2 || !string.Equals(candidateRegion, requestedParts[1], StringComparison.OrdinalIgnoreCase)))
                     continue;
             }
             if (config.Orientation is not null &&
@@ -126,10 +128,14 @@ public static class ResourceConfigurationSelector
 
     private static bool IsLocale(string token)
     {
-        if (token.Length == 2 && token.All(char.IsAsciiLetter)) return true;
-        var parts = token.Split("-r", 2, StringSplitOptions.None);
-        return parts.Length == 2 && parts[0].Length == 2 && parts[0].All(char.IsAsciiLetter) &&
-            parts[1].Length == 2 && parts[1].All(char.IsAsciiLetter);
+        // Android's legacy directory notation is language ("en") or
+        // language-region ("en-rUS"). Parse the marker explicitly.
+        if (token.Length == 2)
+            return token.All(char.IsAsciiLetter);
+
+        int regionMarker = token.IndexOf("-r", StringComparison.Ordinal);
+        return regionMarker == 2 && token.Length == 6 &&
+            token[..2].All(char.IsAsciiLetter) && token[4..].All(char.IsAsciiLetter);
     }
 
     private static string? NormalizeLocale(string? locale)

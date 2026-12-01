@@ -272,4 +272,30 @@ public class ResourceConfigurationSelectorTests
         Assert.Equal("round-sdr", result.Selected!.Value);
     }
 
+    [Fact]
+    public void MatchesMobileCountryAndNetworkCodesBeforeLowerPriorityQualifiers()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("mcc=310, mnc=260, en-rUS", "carrier-localized"),
+             Candidate("en-rUS, night", "language-night"),
+             Candidate("default", "base")],
+            new ResourceConfigurationRequest(Locale: "en-US", NightMode: true,
+                MobileCountryCode: 310, MobileNetworkCode: 260));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("carrier-localized", result.Selected!.Value);
+    }
+
+    [Fact]
+    public void RejectsDifferentMobileCountryOrNetworkCode()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("mcc=310, mnc=260", "other-carrier"), Candidate("default", "base")],
+            new ResourceConfigurationRequest(MobileCountryCode: 311, MobileNetworkCode: 480));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("base", result.Selected!.Value);
+        Assert.Single(result.MatchingCandidates);
+    }
+
 }

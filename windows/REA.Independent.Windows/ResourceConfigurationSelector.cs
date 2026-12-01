@@ -106,13 +106,20 @@ public static class ResourceConfigurationSelector
             return new(densityPool[0].Value, ordered.Select(x => x.Value).ToArray(), null);
 
         int requestedDensity = request.DensityDpi is > 0 ? request.DensityDpi.Value : 160;
-        var scalable = ordered.Where(x => x.Config.DensityKind == DensityKind.Numeric).ToArray();
+        var scalable = ordered.Where(x => x.Config.DensityKind is DensityKind.Numeric or DensityKind.Default).ToArray();
         if (scalable.Length > 0)
         {
             var best = scalable[0];
+            int bestDensity = EffectiveDensity(best.Config);
             foreach (var candidate in scalable.Skip(1))
-                if (IsBetterDensity(candidate.Config.DensityDpi!.Value, best.Config.DensityDpi!.Value, requestedDensity))
+            {
+                int candidateDensity = EffectiveDensity(candidate.Config);
+                if (IsBetterDensity(candidateDensity, bestDensity, requestedDensity))
+                {
                     best = candidate;
+                    bestDensity = candidateDensity;
+                }
+            }
             return new(best.Value, ordered.Select(x => x.Value).ToArray(), null);
         }
 
@@ -179,6 +186,9 @@ public static class ResourceConfigurationSelector
         }
         return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, densityKind, densityDpi, unsupported);
     }
+
+    private static int EffectiveDensity(ParsedConfiguration configuration) =>
+        configuration.DensityKind == DensityKind.Default ? 160 : configuration.DensityDpi!.Value;
 
     private static bool IsBetterDensity(int candidate, int current, int requested)
     {

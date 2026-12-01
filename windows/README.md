@@ -25,6 +25,7 @@ The Windows CI workflow runs the unit tests, builds the app, publishes a self-co
 - Calculate APK SHA-256.
 - Inventory DEX entries, native library paths, ABI directories and resource entries.
 - Inspect ELF identification, 32/64-bit class, byte order and machine architecture; parse section headers, section names, symbol tables and dynamic symbol names with bounds validation.
+- Decode the core Android binary XML manifest string pool, element tree and typed attributes; report package and version metadata.
 
 ## Scope
 

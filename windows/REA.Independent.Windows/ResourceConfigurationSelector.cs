@@ -21,7 +21,9 @@ public sealed record ResourceConfigurationRequest(
     string? UiMode = null,
     bool? RoundScreen = null,
     bool? WideColorGamut = null,
-    bool? HighDynamicRange = null);
+    bool? HighDynamicRange = null,
+    int? MobileCountryCode = null,
+    int? MobileNetworkCode = null);
 
 public sealed record ResourceConfigurationSelection(
     ResourceValueInfo? Selected,
@@ -60,6 +62,8 @@ public static class ResourceConfigurationSelector
         foreach (var item in parsed)
         {
             var config = item.Config;
+            if (config.MobileCountryCode.HasValue && config.MobileCountryCode != request.MobileCountryCode) continue;
+            if (config.MobileNetworkCode.HasValue && config.MobileNetworkCode != request.MobileNetworkCode) continue;
             if (config.Locale is not null)
             {
                 if (requestedLocale is null) continue;
@@ -121,7 +125,9 @@ public static class ResourceConfigurationSelector
         // Android evaluates smallest-width before current width/height, then applies
         // density matching to the remaining compatible candidates.
         var ordered = matches
-            .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
+            .OrderByDescending(x => request.MobileCountryCode.HasValue && x.Config.MobileCountryCode.HasValue)
+            .ThenByDescending(x => request.MobileNetworkCode.HasValue && x.Config.MobileNetworkCode.HasValue)
+            .ThenByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
             .ThenByDescending(x => LocaleSpecificity(x.Config.Locale))
             .ThenByDescending(x => requestedLayoutDirection is not null && x.Config.LayoutDirection is not null)
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
@@ -174,7 +180,7 @@ public static class ResourceConfigurationSelector
     private static ParsedConfiguration Parse(string configuration)
     {
         if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
-            return new(null, null, null, null, null, null, null, DensityKind.Default, null, null, null, null, null, null, null, null, []);
+            return new(null, null, null, null, null, null, null, DensityKind.Default, null, null, null, null, null, null, null, null, null, null, []);
         var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? locale = null, orientation = null, layoutDirection = null, screenSize = null;
         bool? longScreen = null, roundScreen = null, wideColorGamut = null, highDynamicRange = null;
@@ -199,7 +205,7 @@ public static class ResourceConfigurationSelector
             else if (token is "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset") uiMode = token;
             else if (token == "night") night = true;
             else if (token == "notnight") night = false;
-            else if (token.StartsWith("sdk=", StringComparison.Ordinal))
+            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;\n            else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;\n            else if (token.StartsWith("sdk=", StringComparison.Ordinal))
             {
                 var version = token[4..].Split('.')[0];
                 if (int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)) sdk = parsed;
@@ -241,7 +247,7 @@ public static class ResourceConfigurationSelector
         }
         return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight,
             densityKind, densityDpi, layoutDirection, screenSize, longScreen, uiMode, roundScreen,
-            wideColorGamut, highDynamicRange, unsupported);
+            wideColorGamut, highDynamicRange, mobileCountryCode, mobileNetworkCode, unsupported);
     }
 
     private static int ScreenSizeRank(string? size) => size switch
@@ -261,7 +267,7 @@ public static class ResourceConfigurationSelector
         string.Equals(left.UiMode, right.UiMode, StringComparison.Ordinal) &&
         left.RoundScreen == right.RoundScreen &&
         left.WideColorGamut == right.WideColorGamut &&
-        left.HighDynamicRange == right.HighDynamicRange &&
+        left.HighDynamicRange == right.HighDynamicRange &&\n        left.MobileCountryCode == right.MobileCountryCode &&\n        left.MobileNetworkCode == right.MobileNetworkCode &&
         left.NightMode == right.NightMode &&
         left.SdkVersion == right.SdkVersion &&
         left.SmallestWidthDp == right.SmallestWidthDp &&

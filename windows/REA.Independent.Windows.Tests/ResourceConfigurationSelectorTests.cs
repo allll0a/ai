@@ -117,6 +117,31 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
+    public void HigherPrecedenceLocaleMatchWinsBeforeAnyDpi()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("default", "base"), Candidate("en-rUS, density=480dpi", "localized"),
+             Candidate("anydpi", "generic-vector")],
+            new ResourceConfigurationRequest(Locale: "en-US", DensityDpi: 480));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("localized", result.Selected!.Value);
+    }
+
+    [Fact]
+    public void AnyDpiWinsWithinTheBestLocaleAndOrientationMatch()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("en-rUS, port, density=480dpi", "localized-bitmap"),
+             Candidate("en-rUS, port, anydpi", "localized-vector"),
+             Candidate("en-rUS, land, anydpi", "wrong-orientation")],
+            new ResourceConfigurationRequest(Locale: "en-US", Orientation: "portrait", DensityDpi: 480));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("localized-vector", result.Selected!.Value);
+    }
+
+    [Fact]
     public void UsesAndroidDensityScalingBiasForNearbyBuckets()
     {
         var candidates = new[]

@@ -10,7 +10,10 @@ public sealed record ResourceConfigurationRequest(
     string? Locale = null,
     string? Orientation = null,
     bool? NightMode = null,
-    int? SdkVersion = null);
+    int? SdkVersion = null,
+    int? SmallestWidthDp = null,
+    int? ScreenWidthDp = null,
+    int? ScreenHeightDp = null);
 
 public sealed record ResourceConfigurationSelection(
     ResourceValueInfo? Selected,
@@ -65,6 +68,15 @@ public static class ResourceConfigurationSelector
             if (config.NightMode.HasValue &&
                 (!request.NightMode.HasValue || config.NightMode.Value != request.NightMode.Value))
                 continue;
+            if (config.SmallestWidthDp.HasValue &&
+                (!request.SmallestWidthDp.HasValue || config.SmallestWidthDp.Value > request.SmallestWidthDp.Value))
+                continue;
+            if (config.ScreenWidthDp.HasValue &&
+                (!request.ScreenWidthDp.HasValue || config.ScreenWidthDp.Value > request.ScreenWidthDp.Value))
+                continue;
+            if (config.ScreenHeightDp.HasValue &&
+                (!request.ScreenHeightDp.HasValue || config.ScreenHeightDp.Value > request.ScreenHeightDp.Value))
+                continue;
             if (config.SdkVersion.HasValue &&
                 (!request.SdkVersion.HasValue || config.SdkVersion.Value > request.SdkVersion.Value))
                 continue;
@@ -80,6 +92,9 @@ public static class ResourceConfigurationSelector
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
             .ThenByDescending(x => requestedOrientation is not null && x.Config.Orientation is not null)
             .ThenByDescending(x => request.NightMode.HasValue && x.Config.NightMode.HasValue)
+            .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
+            .ThenByDescending(x => x.Config.ScreenWidthDp ?? 0)
+            .ThenByDescending(x => x.Config.ScreenHeightDp ?? 0)
             .ThenByDescending(x => x.Config.SdkVersion ?? 0)
             .ToArray();
         return new(ordered[0].Value, ordered.Select(x => x.Value).ToArray(), null);
@@ -88,11 +103,11 @@ public static class ResourceConfigurationSelector
     private static ParsedConfiguration Parse(string configuration)
     {
         if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
-            return new(null, null, null, null, []);
+            return new(null, null, null, null, null, null, null, []);
         var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? locale = null, orientation = null;
         bool? night = null;
-        int? sdk = null;
+        int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null;
         var unsupported = new List<string>();
         foreach (var token in tokens)
         {
@@ -105,15 +120,21 @@ public static class ResourceConfigurationSelector
                 if (int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)) sdk = parsed;
                 else unsupported.Add(token);
             }
+            else if (token.StartsWith("sw", StringComparison.Ordinal) && token.EndsWith("dp", StringComparison.Ordinal) &&
+                     int.TryParse(token.AsSpan(2, token.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out int sw))
+                smallestWidth = sw;
+            else if (token.StartsWith("w", StringComparison.Ordinal) && token.EndsWith("dp", StringComparison.Ordinal) &&
+                     int.TryParse(token.AsSpan(1, token.Length - 3), NumberStyles.None, CultureInfo.InvariantCulture, out int width))
+                screenWidth = width;
+            else if (token.StartsWith("h", StringComparison.Ordinal) && token.EndsWith("dp", StringComparison.Ordinal) &&
+                     int.TryParse(token.AsSpan(1, token.Length - 3), NumberStyles.None, CultureInfo.InvariantCulture, out int height))
+                screenHeight = height;
             else if (token == "qualified") { /* Empty known configuration payload: treat as default. */ }
             else if (IsLocale(token)) locale = token;
             else if (token.StartsWith("mcc=", StringComparison.Ordinal) ||
                      token.StartsWith("mnc=", StringComparison.Ordinal) ||
                      token.StartsWith("density=", StringComparison.Ordinal) ||
                      token.StartsWith("screen=", StringComparison.Ordinal) ||
-                     token.StartsWith("sw", StringComparison.Ordinal) ||
-                     token.StartsWith("w", StringComparison.Ordinal) ||
-                     token.StartsWith("h", StringComparison.Ordinal) ||
                      token.StartsWith("script=", StringComparison.Ordinal) ||
                      token.StartsWith("variant=", StringComparison.Ordinal) ||
                      token is "small" or "normal" or "large" or "xlarge" or "ldltr" or "ldrtl" or "long" or "notlong" or
@@ -123,7 +144,7 @@ public static class ResourceConfigurationSelector
             else
                 unsupported.Add(token);
         }
-        return new(locale, orientation, night, sdk, unsupported);
+        return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, unsupported);
     }
 
     private static bool IsLocale(string token)
@@ -157,5 +178,6 @@ public static class ResourceConfigurationSelector
         };
 
     private sealed record ParsedConfiguration(string? Locale, string? Orientation, bool? NightMode,
-        int? SdkVersion, IReadOnlyList<string> Unsupported);
+        int? SdkVersion, int? SmallestWidthDp, int? ScreenWidthDp, int? ScreenHeightDp,
+        IReadOnlyList<string> Unsupported);
 }

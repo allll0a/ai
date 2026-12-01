@@ -249,15 +249,28 @@ public static class AndroidResourceTableInspector
             if (widthDp != 0) parts.Add($"w{widthDp}dp");
             if (heightDp != 0) parts.Add($"h{heightDp}dp");
         }
-        if (size >= 48)
+        if (size >= 40)
         {
             string script = ReadAsciiField(chunk.Slice(56, 4));
             if (script.Length > 0) parts.Add($"script={script}");
         }
-        if (size >= 56)
+        if (size >= 48)
         {
-            string variant = ReadAsciiField(chunk.Slice(68, 8));
+            string variant = ReadAsciiField(chunk.Slice(60, 8));
             if (variant.Length > 0) parts.Add($"variant={variant}");
+        }
+        if (size >= 49)
+        {
+            string round = (chunk[68] & 0x03) switch { 1 => "notround", 2 => "round", _ => "" };
+            if (round.Length > 0) parts.Add(round);
+        }
+        if (size >= 50)
+        {
+            byte colorMode = chunk[69];
+            string gamut = (colorMode & 0x03) switch { 1 => "nowidecg", 2 => "widecg", _ => "" };
+            string hdr = (colorMode & 0x0c) switch { 0x04 => "lowdr", 0x08 => "highdr", _ => "" };
+            if (gamut.Length > 0) parts.Add(gamut);
+            if (hdr.Length > 0) parts.Add(hdr);
         }
         return parts.Count == 0 ? "qualified" : string.Join(", ", parts);
     }

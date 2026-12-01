@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         SelectedFileText.Text = picker.FileName;
         try
         {
-            ReportText.Text = Analyze(picker.FileName);
+            ReportText.Text = Analyze(picker.FileName, BuildResourceRequest());
         }
         catch (Exception ex)
         {
@@ -35,7 +35,26 @@ public partial class MainWindow : Window
         }
     }
 
-    private static string Analyze(string path)
+    private ResourceConfigurationRequest BuildResourceRequest()
+    {
+        static int? Number(string value) =>
+            int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > 0
+                ? parsed : null;
+        var orientation = (OrientationBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString();
+        bool? night = NightModeBox.SelectedIndex switch { 0 => false, 1 => true, _ => null };
+        return new ResourceConfigurationRequest(
+            LocaleBox.Text,
+            orientation,
+            night,
+            Number(SdkBox.Text),
+            Number(SmallestWidthBox.Text),
+            Number(ScreenWidthBox.Text),
+            Number(ScreenHeightBox.Text),
+            Number(DensityBox.Text));
+    }
+
+    private static string Analyze(string path, ResourceConfigurationRequest resourceRequest)
     {
         var info = new FileInfo(path);
         var dex = new List<(string Path, string Details)>();
@@ -146,6 +165,43 @@ public partial class MainWindow : Window
             }
         }
         output.AppendLine();
+        output.AppendLine("RESOURCE CONFIGURATION PREVIEW");
+        output.AppendLine(new string('-', 72));
+        output.AppendLine($"Profile: locale={resourceRequest.Locale ?? "(unset)"}, orientation={resourceRequest.Orientation ?? "(unset)"}, " +
+            $"night={resourceRequest.NightMode?.ToString() ?? "(unset)"}, sdk={resourceRequest.SdkVersion?.ToString() ?? "(unset)"}, " +
+            $"sw={resourceRequest.SmallestWidthDp?.ToString() ?? "(unset)"}dp, " +
+            $"screen={resourceRequest.ScreenWidthDp?.ToString() ?? "(unset)"}x{resourceRequest.ScreenHeightDp?.ToString() ?? "(unset)"}dp, " +
+            $"density={resourceRequest.DensityDpi?.ToString() ?? "160"}dpi");
+        if (resourceReport is null || resourceReport.Warning is not null)
+            output.AppendLine("Preview unavailable because the resource table could not be decoded.");
+        else
+        {
+            var resourceGroups = resourceReport.Packages.SelectMany(p => p.Values)
+                .GroupBy(v => v.ResourceId).Where(g => g.Count() > 1)
+                .OrderBy(g => g.Key).ToArray();
+            output.AppendLine($"Resources with configuration variants: {resourceGroups.Length}");
+            foreach (var group in resourceGroups.Take(60))
+            {
+                var candidates = group.ToArray();
+                var selection = ResourceConfigurationSelector.SelectBest(candidates, resourceRequest);
+                var first = candidates[0];
+                output.AppendLine($"  0x{group.Key:x8} {first.TypeName}/{first.Name} ({candidates.Length} variants)");
+                if (selection.Selected is { } selected)
+                    output.AppendLine($"    SELECTED [{selected.Configuration}] = {selected.Value}");
+                else
+                    output.AppendLine("    NO SELECTION: " + selection.Warning);
+                output.AppendLine($"    Compatible candidates: {selection.MatchingCandidates.Count}");
+                foreach (var candidate in selection.MatchingCandidates.Take(8))
+                    output.AppendLine($"      [{candidate.Configuration}] = {candidate.Value}" +
+                        (ReferenceEquals(candidate, selection.Selected) ? "  < selected" : ""));
+                if (selection.MatchingCandidates.Count > 8)
+                    output.AppendLine($"      … {selection.MatchingCandidates.Count - 8} more compatible candidates");
+            }
+            if (resourceGroups.Length > 60)
+                output.AppendLine($"  … {resourceGroups.Length - 60} more resource IDs");
+            output.AppendLine("Note: this is a conservative preview for the qualifier dimensions currently implemented, not Android's complete Resources matching/merging engine.");
+        }
+        output.AppendLine();
         output.AppendLine("ANDROID MANIFEST");
         output.AppendLine(new string('-', 72));
         if (manifestReport is null)
@@ -190,7 +246,7 @@ public partial class MainWindow : Window
             }
         }
         output.AppendLine();
-        output.AppendLine("Limitations: resource configuration variant selection/merging (qualifiers are displayed), DEX decompilation,");
+        output.AppendLine("Limitations: resource selection is a conservative subset of Android qualifier matching; DEX decompilation,");
         output.AppendLine("APK signature verification and ADB/logcat integration are not implemented yet.");
         return output.ToString();
     }

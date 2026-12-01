@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         var native = new List<(string Path, string Details)>();
         var abis = new SortedSet<string>(StringComparer.Ordinal);
         var resourceCount = 0;
+        AndroidManifestReport? manifestReport = null;
         using (var archive = ZipFile.OpenRead(path))
         {
             foreach (var entry in archive.Entries)
@@ -57,6 +58,14 @@ public partial class MainWindow : Window
                     native.Add((name, ReadElfDetails(entry)));
                 }
                 else if (name.StartsWith("res/", StringComparison.Ordinal)) resourceCount++;
+            }
+            var manifestEntry = archive.GetEntry("AndroidManifest.xml");
+            if (manifestEntry is not null && manifestEntry.Length <= 16 * 1024 * 1024)
+            {
+                using var manifestStream = manifestEntry.Open();
+                using var manifestBuffer = new MemoryStream();
+                manifestStream.CopyTo(manifestBuffer);
+                manifestReport = AndroidBinaryXmlInspector.Inspect(manifestBuffer.ToArray());
             }
         }
 
@@ -87,8 +96,29 @@ public partial class MainWindow : Window
         output.AppendLine();
         output.AppendLine($"Resource entries: {resourceCount}");
         output.AppendLine();
-        output.AppendLine("Limitations: Android binary manifest/resource decoding, DEX decompilation,");
-        output.AppendLine("Full Android manifest/resource decoding, DEX decompilation and APK signature verification are not implemented yet.");
+        output.AppendLine("ANDROID MANIFEST");
+        output.AppendLine(new string('-', 72));
+        if (manifestReport is null)
+            output.AppendLine("AndroidManifest.xml is missing or exceeds the 16 MiB inspection limit.");
+        else if (manifestReport.Warning is not null)
+            output.AppendLine("Manifest decode warning: " + manifestReport.Warning);
+        else
+        {
+            output.AppendLine($"Package:      {manifestReport.PackageName ?? "(not declared)"}");
+            output.AppendLine($"Version name: {manifestReport.VersionName ?? "(not declared)"}");
+            output.AppendLine($"Version code: {manifestReport.VersionCode ?? "(not declared)"}");
+            output.AppendLine("Elements:");
+            foreach (var element in manifestReport.Elements)
+            {
+                output.AppendLine(new string(' ', Math.Min(element.Depth, 12) * 2) + "<" + element.Name + ">");
+                foreach (var attribute in element.Attributes)
+                    output.AppendLine(new string(' ', (Math.Min(element.Depth, 12) + 1) * 2) +
+                                      attribute.Name + " = " + attribute.Value);
+            }
+        }
+        output.AppendLine();
+        output.AppendLine("Limitations: resource-table decoding, DEX disassembly/decompilation,");
+        output.AppendLine("APK signature verification and ADB/logcat integration are not implemented yet.");
         return output.ToString();
     }
 

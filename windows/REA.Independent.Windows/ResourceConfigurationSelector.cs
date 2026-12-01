@@ -1,0 +1,154 @@
+using System.Globalization;
+
+namespace REA.Independent.Windows;
+
+/// <summary>
+/// Conservative selector for the qualifier dimensions currently understood by this tool.
+/// It deliberately refuses to rank a candidate set containing qualifiers it cannot compare.
+/// </summary>
+public sealed record ResourceConfigurationRequest(
+    string? Locale = null,
+    string? Orientation = null,
+    bool? NightMode = null,
+    int? SdkVersion = null);
+
+public sealed record ResourceConfigurationSelection(
+    ResourceValueInfo? Selected,
+    IReadOnlyList<ResourceValueInfo> MatchingCandidates,
+    string? Warning);
+
+public static class ResourceConfigurationSelector
+{
+    public static ResourceConfigurationSelection SelectBest(
+        IEnumerable<ResourceValueInfo> candidates,
+        ResourceConfigurationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var values = candidates.ToArray();
+        if (values.Length == 0)
+            return new(null, [], "No resource candidates were supplied.");
+
+        if (values.Select(x => x.ResourceId).Distinct().Count() != 1)
+            return new(null, [], "Candidates must belong to the same resource ID.");
+
+        var parsed = values.Select(value => (Value: value, Config: Parse(value.Configuration))).ToArray();
+        var unsupported = parsed.SelectMany(x => x.Config.Unsupported).Distinct(StringComparer.Ordinal).ToArray();
+        if (unsupported.Length > 0)
+            return new(null, [], "Selection was not attempted because these qualifiers are not ranked yet: " +
+                string.Join(", ", unsupported));
+
+        var requestedLocale = NormalizeLocale(request.Locale);
+        var requestedOrientation = NormalizeOrientation(request.Orientation);
+        var matches = new List<(ResourceValueInfo Value, ParsedConfiguration Config)>();
+
+        foreach (var item in parsed)
+        {
+            var config = item.Config;
+            if (config.Locale is not null)
+            {
+                if (requestedLocale is null) continue;
+                var requestedParts = requestedLocale.Split('-', 2);
+                var candidateParts = config.Locale.Split('-', 2);
+                if (!string.Equals(candidateParts[0], requestedParts[0], StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (candidateParts.Length > 1 &&
+                    (requestedParts.Length < 2 || !string.Equals(candidateParts[1], requestedParts[1], StringComparison.OrdinalIgnoreCase)))
+                    continue;
+            }
+            if (config.Orientation is not null &&
+                !string.Equals(config.Orientation, requestedOrientation, StringComparison.Ordinal))
+                continue;
+            if (config.NightMode.HasValue &&
+                (!request.NightMode.HasValue || config.NightMode.Value != request.NightMode.Value))
+                continue;
+            if (config.SdkVersion.HasValue &&
+                (!request.SdkVersion.HasValue || config.SdkVersion.Value > request.SdkVersion.Value))
+                continue;
+            matches.Add((item.Value, config));
+        }
+
+        if (matches.Count == 0)
+            return new(null, [], "No candidate matches the requested supported configuration.");
+
+        // Among matching candidates, prefer a specified requested qualifier over its
+        // unqualified fallback, then the newest compatible SDK version.
+        var ordered = matches
+            .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
+            .ThenByDescending(x => requestedOrientation is not null && x.Config.Orientation is not null)
+            .ThenByDescending(x => request.NightMode.HasValue && x.Config.NightMode.HasValue)
+            .ThenByDescending(x => x.Config.SdkVersion ?? 0)
+            .ToArray();
+        return new(ordered[0].Value, ordered.Select(x => x.Value).ToArray(), null);
+    }
+
+    private static ParsedConfiguration Parse(string configuration)
+    {
+        if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
+            return new(null, null, null, null, []);
+        var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        string? locale = null, orientation = null;
+        bool? night = null;
+        int? sdk = null;
+        var unsupported = new List<string>();
+        foreach (var token in tokens)
+        {
+            if (token == "port" || token == "land" || token == "square") orientation = token;
+            else if (token == "night") night = true;
+            else if (token == "notnight") night = false;
+            else if (token.StartsWith("sdk=", StringComparison.Ordinal))
+            {
+                var version = token[4..].Split('.')[0];
+                if (int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)) sdk = parsed;
+                else unsupported.Add(token);
+            }
+            else if (IsLocale(token)) locale = token;
+            else if (token.StartsWith("mcc=", StringComparison.Ordinal) ||
+                     token.StartsWith("mnc=", StringComparison.Ordinal) ||
+                     token.StartsWith("density=", StringComparison.Ordinal) ||
+                     token.StartsWith("screen=", StringComparison.Ordinal) ||
+                     token.StartsWith("sw", StringComparison.Ordinal) ||
+                     token.StartsWith("w", StringComparison.Ordinal) ||
+                     token.StartsWith("h", StringComparison.Ordinal) ||
+                     token.StartsWith("script=", StringComparison.Ordinal) ||
+                     token.StartsWith("variant=", StringComparison.Ordinal) ||
+                     token is "small" or "normal" or "large" or "xlarge" or "ldltr" or "ldrtl" or "long" or "notlong" or
+                         "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset" or "round" or "notround" or
+                         "widecg" or "nowidecg" or "highdr" or "lowdr" or "qualified")
+                unsupported.Add(token);
+            else
+                unsupported.Add(token);
+        }
+        return new(locale, orientation, night, sdk, unsupported);
+    }
+
+    private static bool IsLocale(string token)
+    {
+        if (token.Length == 2 && token.All(char.IsAsciiLetter)) return true;
+        var parts = token.Split("-r", 2, StringSplitOptions.None);
+        return parts.Length == 2 && parts[0].Length == 2 && parts[0].All(char.IsAsciiLetter) &&
+            parts[1].Length == 2 && parts[1].All(char.IsAsciiLetter);
+    }
+
+    private static string? NormalizeLocale(string? locale)
+    {
+        if (string.IsNullOrWhiteSpace(locale)) return null;
+        var value = locale.Trim().Replace('_', '-');
+        var parts = value.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || parts[0].Length != 2 || !parts[0].All(char.IsAsciiLetter)) return null;
+        return parts.Length > 1 ? parts[0] + "-" + parts[1].TrimStart('r') : parts[0];
+    }
+
+    private static string? NormalizeOrientation(string? orientation) =>
+        orientation?.Trim().ToLowerInvariant() switch
+        {
+            "portrait" or "port" => "port",
+            "landscape" or "land" => "land",
+            "square" => "square",
+            _ => null
+        };
+
+    private sealed record ParsedConfiguration(string? Locale, string? Orientation, bool? NightMode,
+        int? SdkVersion, IReadOnlyList<string> Unsupported);
+}

@@ -44,6 +44,40 @@ public class AndroidResourceTableInspectorTests
     }
 
     [Fact]
+    public void DecodesSimpleIntegerResourceValueFromPackageTypeChunk()
+    {
+        byte[] bytes = new byte[12 + 284 + 44];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0, 2), 0x0002);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(2, 2), 12);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8, 4), 1);
+        int package = 12;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package, 2), 0x0200);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package + 2, 2), 284);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 4, 4), 328);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 8, 4), 0x7f);
+        int type = package + 284;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type, 2), 0x0201);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 2, 2), 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 4, 4), 44);
+        bytes[type + 8] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 12, 4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 16, 4), 28);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 24, 4), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 28, 2), 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 32, 4), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 36, 2), 8);
+        bytes[type + 39] = 0x10;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 40, 4), 42);
+
+        var report = AndroidResourceTableInspector.Inspect(bytes);
+        Assert.Null(report.Warning);
+        var value = Assert.Single(Assert.Single(report.Packages).Values);
+        Assert.Equal(0x7f010000u, value.ResourceId);
+        Assert.Equal("42", value.Value);
+    }
+
+    [Fact]
     public void RejectsNonResourceAndTruncatedTables()
     {
         Assert.NotNull(AndroidResourceTableInspector.Inspect(new byte[] { 1, 0, 8, 0, 8, 0, 0, 0 }).Warning);

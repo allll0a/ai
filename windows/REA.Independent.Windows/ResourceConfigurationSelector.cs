@@ -123,8 +123,7 @@ public static class ResourceConfigurationSelector
             return new(best.Value, ordered.Select(x => x.Value).ToArray(), null);
         }
 
-        var noDensity = ordered.FirstOrDefault(x => x.Config.DensityKind == DensityKind.NoDensity);
-        return new((noDensity ?? ordered[0]).Value, ordered.Select(x => x.Value).ToArray(), null);
+        return new(ordered[0].Value, ordered.Select(x => x.Value).ToArray(), null);
     }
 
     private static ParsedConfiguration Parse(string configuration)
@@ -191,7 +190,7 @@ public static class ResourceConfigurationSelector
         configuration.DensityKind switch
         {
             DensityKind.Default => 160,
-            DensityKind.NoDensity => 0xffff,
+            DensityKind.NoDensity => 0,
             _ => configuration.DensityDpi!.Value
         };
 

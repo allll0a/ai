@@ -23,7 +23,7 @@ The Windows CI workflow runs the unit tests, builds the app, publishes a self-co
 
 - Select a local APK with a native Windows file picker.
 - Calculate APK SHA-256.
-- Inventory DEX entries and validate each DEX header (version, declared size, checksum/signature fields, endian tag, map/data offsets, map-list entries and identifier-table bounds); report string/type/prototype/field/method/class table counts and mapped section types.
+- Inventory DEX entries and validate each DEX header (version, declared size, checksum/signature fields, endian tag, map/data offsets, map-list entries and identifier-table bounds); resolve modified UTF-8 strings, type descriptors, class hierarchy, fields, and method signatures.
 - Inspect ELF identification, 32/64-bit class, byte order and machine architecture; parse section headers, section names, symbol tables and dynamic symbol names with bounds validation.
 - Decode core Android binary XML manifest string pools, element trees and typed attributes; report package/version, SDK levels, declared permissions and app components.
 - Inspect `resources.arsc` table headers, global and package string pools, package/type/key metadata, and simple scalar resource values (strings, references, booleans, integers, floats and colors) with bounds checks.

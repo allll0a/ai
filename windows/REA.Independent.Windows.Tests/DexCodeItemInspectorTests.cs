@@ -9,7 +9,7 @@ public sealed class DexCodeItemInspectorTests
     [Fact]
     public void ReadsCodeItemAndDecodesConst4AndReturn()
     {
-        var bytes = CreateCodeItem(0x3012, 0x000f);
+        var bytes = CreateCodeItem(0x0312, 0x000f);
 
         var report = DexCodeItemInspector.Inspect(bytes, 112);
 

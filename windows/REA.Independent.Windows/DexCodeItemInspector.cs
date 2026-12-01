@@ -13,9 +13,9 @@ public static class DexCodeItemInspector
 {
     private const uint MaximumInstructions = 2_000_000;
 
-    public static DexCodeItemInfo Inspect(ReadOnlyMemory<byte> image, uint codeOffset) => Inspect(image.Span, codeOffset);
+    public static DexCodeItemInfo Inspect(ReadOnlyMemory<byte> image, uint codeOffset) => InspectBuffer(image.Span, codeOffset);
 
-    public static DexCodeItemInfo Inspect(ReadOnlySpan<byte> data, uint codeOffset)
+    internal static DexCodeItemInfo InspectBuffer(ReadOnlySpan<byte> data, uint codeOffset)
     {
         try
         {

@@ -34,7 +34,10 @@
                     <StackPanel Margin="0,0,14,4"><TextBlock Text="Smallest width dp" FontSize="11" Foreground="#64748B"/><TextBox x:Name="SmallestWidthBox" Text="360" Width="75" Padding="5"/></StackPanel>
                     <StackPanel Margin="0,0,14,4"><TextBlock Text="Width dp" FontSize="11" Foreground="#64748B"/><TextBox x:Name="ScreenWidthBox" Text="360" Width="65" Padding="5"/></StackPanel>
                     <StackPanel Margin="0,0,14,4"><TextBlock Text="Height dp" FontSize="11" Foreground="#64748B"/><TextBox x:Name="ScreenHeightBox" Text="800" Width="65" Padding="5"/></StackPanel>
-                    <StackPanel Margin="0,0,0,4"><TextBlock Text="Density dpi" FontSize="11" Foreground="#64748B"/><TextBox x:Name="DensityBox" Text="160" Width="65" Padding="5"/></StackPanel>
+                    <StackPanel Margin="0,0,14,4"><TextBlock Text="Density dpi" FontSize="11" Foreground="#64748B"/><TextBox x:Name="DensityBox" Text="160" Width="65" Padding="5"/></StackPanel>
+                    <StackPanel Margin="0,0,14,4"><TextBlock Text="Layout direction" FontSize="11" Foreground="#64748B"/><ComboBox x:Name="LayoutDirectionBox" Width="85" SelectedIndex="0" Padding="4"><ComboBoxItem Content="ltr"/><ComboBoxItem Content="rtl"/></ComboBox></StackPanel>
+                    <StackPanel Margin="0,0,14,4"><TextBlock Text="Screen size" FontSize="11" Foreground="#64748B"/><ComboBox x:Name="ScreenSizeBox" Width="85" SelectedIndex="1" Padding="4"><ComboBoxItem Content="small"/><ComboBoxItem Content="normal"/><ComboBoxItem Content="large"/><ComboBoxItem Content="xlarge"/></ComboBox></StackPanel>
+                    <StackPanel Margin="0,0,0,4"><TextBlock Text="Screen aspect" FontSize="11" Foreground="#64748B"/><ComboBox x:Name="LongScreenBox" Width="90" SelectedIndex="0" Padding="4"><ComboBoxItem Content="notlong"/><ComboBoxItem Content="long"/></ComboBox></StackPanel>
                 </WrapPanel>
                 <TextBlock Text="The profile is only a preview target; change values and analyze the APK again to compare variants." FontSize="11" Foreground="#64748B"/>
             </StackPanel>

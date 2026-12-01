@@ -56,7 +56,9 @@ public partial class MainWindow : Window
             (ScreenSizeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(),
             LongScreenBox.SelectedIndex switch { 0 => false, 1 => true, _ => null },
             UiModeBox.SelectedIndex > 0 ? (UiModeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() : null,
-            RoundScreenBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null });
+            RoundScreenBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null },
+            WideColorBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null },
+            HdrBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null });
     }
 
     private static string Analyze(string path, ResourceConfigurationRequest resourceRequest)
@@ -179,7 +181,8 @@ public partial class MainWindow : Window
             $"density={resourceRequest.DensityDpi?.ToString() ?? "160"}dpi, " +
             $"layout={resourceRequest.LayoutDirection ?? "(unset)"}, screenSize={resourceRequest.ScreenSize ?? "(unset)"}, " +
             $"longScreen={resourceRequest.LongScreen?.ToString() ?? "(unset)"}, " +
-            $"uiMode={resourceRequest.UiMode ?? "(any)"}, roundScreen={resourceRequest.RoundScreen?.ToString() ?? "(any)"}");
+            $"uiMode={resourceRequest.UiMode ?? "(any)"}, roundScreen={resourceRequest.RoundScreen?.ToString() ?? "(any)"}, " +
+            $"wideColor={resourceRequest.WideColorGamut?.ToString() ?? "(any)"}, hdr={resourceRequest.HighDynamicRange?.ToString() ?? "(any)"}");
         if (resourceReport is null || resourceReport.Warning is not null)
             output.AppendLine("Preview unavailable because the resource table could not be decoded.");
         else

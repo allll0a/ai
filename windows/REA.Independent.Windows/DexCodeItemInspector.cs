@@ -162,7 +162,7 @@ public static class DexCodeItemInspector
                 case 0x20:
                     width = 2; mnemonic = "instance-of"; operands = $"v{c}, v{b}, type@{Need(words, pc, 1)}"; break;
                 case 0x21:
-                    width = 1; mnemonic = "array-length"; operands = $"v{b}, v{c}"; break;
+                    width = 1; mnemonic = "array-length"; operands = $"v{c}, v{b}"; break;
                 case 0x23:
                     width = 2; mnemonic = "new-array"; operands = $"v{b}, v{c}, type@{Need(words, pc, 1)}"; break;
                 case 0x24:

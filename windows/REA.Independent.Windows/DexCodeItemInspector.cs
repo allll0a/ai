@@ -160,7 +160,7 @@ public static class DexCodeItemInspector
                 case 0x1f:
                     width = 2; mnemonic = "check-cast"; operands = $"v{a}, type@{Need(words, pc, 1)}"; break;
                 case 0x20:
-                    width = 2; mnemonic = "instance-of"; operands = $"v{b}, v{c}, type@{Need(words, pc, 1)}"; break;
+                    width = 2; mnemonic = "instance-of"; operands = $"v{c}, v{b}, type@{Need(words, pc, 1)}"; break;
                 case 0x21:
                     width = 1; mnemonic = "array-length"; operands = $"v{b}, v{c}"; break;
                 case 0x23:
@@ -187,7 +187,7 @@ public static class DexCodeItemInspector
                     string[] names = ["iget", "iget-wide", "iget-object", "iget-boolean", "iget-byte", "iget-char", "iget-short",
                         "iput", "iput-wide", "iput-object", "iput-boolean", "iput-byte", "iput-char", "iput-short"];
                     mnemonic = names[op - 0x52];
-                    operands = $"v{b}, v{c}, field@{Need(words, pc, 1)}";
+                    operands = $"v{c}, v{b}, field@{Need(words, pc, 1)}";
                     break;
                 }
                 case >= 0x60 and <= 0x6d:

@@ -88,7 +88,7 @@ public partial class MainWindow : Window
         output.AppendLine($"Resource entries: {resourceCount}");
         output.AppendLine();
         output.AppendLine("Limitations: Android binary manifest/resource decoding, DEX decompilation,");
-        output.AppendLine("and full ELF section/symbol analysis are not implemented in this milestone.");
+        output.AppendLine("Full Android manifest/resource decoding, DEX decompilation and APK signature verification are not implemented yet.");
         return output.ToString();
     }
 

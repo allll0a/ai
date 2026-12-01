@@ -62,9 +62,7 @@ private fun ReaHome() {
                                 }
                             }
                             ApkAnalyzer(context).analyze(file)
-                        } finally {
-                            file.delete()
-                        }
+                        } finally { file.delete() }
                     }
                 } catch (t: Exception) {
                     error = t.message ?: "APK analysis failed."
@@ -85,7 +83,7 @@ private fun ReaHome() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("APK inspection", style = MaterialTheme.typography.titleLarge)
-                    Text("Inspect package metadata, DEX files, native libraries, resources, permissions, signing certificates and SHA-256 locally.")
+                    Text("Inspect package metadata, DEX files, native libraries and ABIs, resources, permissions, signing certificates and SHA-256 locally.")
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, enabled = !busy) {
                             Text("Choose APK")
@@ -106,6 +104,7 @@ private fun ReaHome() {
             item { ReportRow("Target SDK", data.targetSdk?.toString() ?: "Unknown") }
             item { ReportRow("DEX files", data.dexFiles.joinToString().ifBlank { "None found" }) }
             item { ReportRow("Native libraries", data.nativeLibraries.size.toString()) }
+            item { ReportRow("Native ABIs", data.nativeAbis.joinToString().ifBlank { "None found" }) }
             item { ReportRow("Resource files", data.resourceFileCount.toString()) }
             item { ReportRow("APK SHA-256", data.sha256) }
             item { Text("Signing certificate SHA-256 (" + data.signingCertificateSha256.size + ")", style = MaterialTheme.typography.titleMedium) }

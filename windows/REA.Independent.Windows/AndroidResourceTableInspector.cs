@@ -191,13 +191,13 @@ public static class AndroidResourceTableInspector
             {
                 _ = ReadLength8(chunk, ref p);
                 int bytes = ReadLength8(chunk, ref p);
-                if (p > (ulong)chunk.Length - bytes) throw new InvalidDataException("Invalid UTF-8 string length");
+                if (bytes < 0 || bytes > chunk.Length - p) throw new InvalidDataException("Invalid UTF-8 string length");
                 result[i] = Encoding.UTF8.GetString(chunk.Slice(p, bytes));
             }
             else
             {
                 int chars = ReadLength16(chunk, ref p);
-                if ((long)p + chars * 2L > (ulong)chunk.Length) throw new InvalidDataException("Invalid UTF-16 string length");
+                if (chars < 0 || chars > (chunk.Length - p) / 2) throw new InvalidDataException("Invalid UTF-16 string length");
                 result[i] = Encoding.Unicode.GetString(chunk.Slice(p, chars * 2));
             }
         }

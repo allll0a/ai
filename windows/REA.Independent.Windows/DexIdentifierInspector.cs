@@ -146,7 +146,8 @@ public static class DexIdentifierInspector
     }
 
     private static IReadOnlyList<DexDefinedMethodInfo> ReadDefinedMethods(ReadOnlySpan<byte> data,
-        IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<DexClassInfo> classes, uint[] classDataOffsets)
+        IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<DexClassInfo> classes, uint[] classDataOffsets,
+        IReadOnlyList<string> strings, IReadOnlyList<string> types, byte[] imageBytes)
     {
         var result = new List<DexDefinedMethodInfo>();
         for (int classIndex = 0; classIndex < classDataOffsets.Length; classIndex++)

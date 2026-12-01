@@ -15,7 +15,7 @@ public sealed class DexDebugInfoInspectorTests
     [Fact]
     public void ParsesParametersAndDebugStateMachine()
     {
-        byte[] bytes = CreateDex(0, 0, 0, 0, 0, 0, 0, 0, 10, 1, 1, 3, 1, 1, 1, 2, 0x7f, 0x0a, 0);
+        byte[] bytes = CreateDex(10, 1, 1, 3, 1, 1, 1, 2, 0x7f, 0x0a, 0);
         var report = DexDebugInfoInspector.Inspect(bytes, 0x70, ["arg", "local"], ["I"], 8, 2);
         Assert.True(report.Complete);
         Assert.Null(report.Warning);

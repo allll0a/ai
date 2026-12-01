@@ -225,7 +225,9 @@ public static class AndroidResourceTableInspector
     private static string ReadLocalePart(byte first, byte second)
     {
         if (first == 0 && second == 0) return "";
-        if (first is >= (byte)'a' and <= (byte)'z' && second is >= (byte)'a' and <= (byte)'z')
+        bool firstIsLetter = first is >= (byte)'a' and <= (byte)'z' or >= (byte)'A' and <= (byte)'Z';
+        bool secondIsLetter = second is >= (byte)'a' and <= (byte)'z' or >= (byte)'A' and <= (byte)'Z';
+        if (firstIsLetter && secondIsLetter)
             return Encoding.ASCII.GetString([first, second]);
         return $"x{first:x2}{second:x2}";
     }

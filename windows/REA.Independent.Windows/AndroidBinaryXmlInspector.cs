@@ -38,7 +38,8 @@ public static class AndroidBinaryXmlInspector
 
             if (type == StringPoolChunk)
             {
-                strings = ReadStringPool(data.Slice(offset, (int)chunkSize), headerSize);
+                try { strings = ReadStringPool(data.Slice(offset, (int)chunkSize), headerSize); }
+                catch (InvalidDataException) { return Invalid("Malformed XML string pool lengths"); }
                 if (strings.Length == 0) return Invalid("Malformed or empty XML string pool");
             }
             else if (type == StartElementChunk)

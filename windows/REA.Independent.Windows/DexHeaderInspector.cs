@@ -85,7 +85,7 @@ public static class DexHeaderInspector
             return Invalid("Invalid DEX data section bounds");
 
         return new(version, fileSize, headerSize, U32(data, 8),
-            Convert.ToHexString(data.Slice(12, 20)), endian, mapOffset, sections,
+            Convert.ToHexString(data.Slice(12, 20)), endian, mapOffset, sections, mapItems,
             dataSize, dataOffset, fileSize == data.Length ? null : "Container has trailing bytes beyond the declared DEX file size");
     }
 

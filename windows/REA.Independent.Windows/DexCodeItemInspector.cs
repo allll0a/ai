@@ -90,7 +90,7 @@ public static class DexCodeItemInspector
                     width = 1; mnemonic = "const/4";
                     int literal4 = (word >> 12) & 0xf;
                     if (literal4 >= 8) literal4 -= 16;
-                    operands = $"v{b}, {literal4}"; break;
+                    operands = $"v{c}, {literal4}"; break;
                 case 0x13: case 0x16:
                     width = 2; mnemonic = op == 0x13 ? "const/16" : "const-wide/16";
                     operands = $"v{a}, {(short)Need(words, pc, 1)}"; break;

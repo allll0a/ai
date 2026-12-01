@@ -3,7 +3,7 @@
 An independent, clean-room implementation inspired by reverse-engineering workflows. This project does not copy REA's implementation.
 
 ## Windows (primary desktop target)
-The native Windows desktop MVP is a .NET 8 WPF application. It can open APKs, calculate SHA-256, inventory DEX/native/resource entries, identify ABI folders, and inspect common ELF machine types.
+The native Windows desktop MVP is a .NET 8 WPF application. It opens APKs locally, calculates SHA-256, inventories DEX/native/resource entries, parses Android binary manifests and resources.arsc (including scalar and complex map values), resolves DEX identifiers and defined methods, decodes common DEX instructions and validates branch/switch targets, and inspects ELF headers, sections and symbols.
 
 Build on Windows with the .NET 8 SDK:
 
@@ -20,7 +20,7 @@ The Kotlin/Jetpack Compose Android MVP imports APKs and reports package metadata
 Build requirements: JDK 17, Android SDK API 35, Gradle 8.11.1. Run `gradle assembleDebug` or open the Android project in Android Studio. GitHub Actions publishes a debug APK artifact.
 
 ## Scope
-Neither client is a full REA replacement yet. Android binary manifest/resource decoding, DEX disassembly/decompilation, deeper ELF section/symbol analysis, ADB/logcat integration and parity with the original feature set remain future work. The current Windows MVP focuses on APK archive and ELF-header inspection.
+Neither client is a full REA replacement yet. Windows resource configuration selection, full DEX instruction coverage and decompilation, APK signature verification, ADB/logcat integration and parity with the original feature set remain future work. The Android companion currently provides APK metadata inventory; deeper binary parsing is being developed first in the Windows client.
 
 All analysis is local. Analyze only packages you are authorized to inspect.
 

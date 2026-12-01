@@ -101,22 +101,10 @@ public partial class MainWindow : Window
     private static string ReadElfArchitecture(ZipArchive archive, ZipArchiveEntry entry)
     {
         using var stream = entry.Open();
-        Span<byte> header = stackalloc byte[20];
-        var read = stream.ReadAtLeast(header, 20, throwOnEndOfStream: false);
-        if (read < 20 || header[0] != 0x7f || header[1] != (byte)'E' ||
-            header[2] != (byte)'L' || header[3] != (byte)'F')
-            return "Not ELF / truncated";
-        if (header[5] != 1) return "ELF big-endian / unsupported";
-        var machine = (ushort)(header[18] | (header[19] << 8));
-        return machine switch
-        {
-            3 => "ELF x86",
-            40 => "ELF ARM",
-            62 => "ELF x86-64",
-            183 => "ELF AArch64",
-            243 => "ELF RISC-V",
-            _ => $"ELF machine {machine}"
-        };
+        Span<byte> header = stackalloc byte[64];
+        var read = stream.ReadAtLeast(header, 64, throwOnEndOfStream: false);
+        var info = ElfHeaderInspector.Inspect(header[..read]);
+        return $"{info.FileType} {info.Architecture} ({info.ByteOrder})";
     }
 
     private static string FormatBytes(long bytes)

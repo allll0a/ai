@@ -118,7 +118,7 @@ public partial class MainWindow : Window
         };
         if (report.Warning is not null) lines.Add("Warning: " + report.Warning);
         foreach (var section in report.Sections.Take(24))
-            lines.Add($"[{section.Type}] {section.Name} — {FormatBytes((long)Math.Min(section.Size, long.MaxValue))}");
+            lines.Add($"[{section.Type}] {section.Name} — {FormatBytes((long)Math.Min(section.Size, (ulong)long.MaxValue))}");
         if (report.Sections.Count > 24) lines.Add($"… {report.Sections.Count - 24} more sections");
         foreach (var symbol in report.Symbols.Take(30))
             lines.Add($"{symbol.Table}: {symbol.Name}");

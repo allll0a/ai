@@ -7,7 +7,7 @@ namespace REA.Independent.Windows;
 public sealed record DexFieldInfo(string DeclaringType, string Type, string Name);
 public sealed record DexMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters);
 public sealed record DexClassInfo(string Type, string? SuperType, uint AccessFlags, string? SourceFile);
-public sealed record DexDefinedMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters, uint AccessFlags, uint CodeOffset, bool IsDirect, DexCodeItemInfo? CodeItem);
+public sealed record DexDefinedMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters, uint AccessFlags, uint CodeOffset, bool IsDirect, DexCodeItemInfo? CodeItem, DexDebugInfoReport? DebugInfo);
 public sealed record DexIdentifierReport(IReadOnlyList<string> Strings, IReadOnlyList<string> Types,
     IReadOnlyList<DexFieldInfo> Fields, IReadOnlyList<DexMethodInfo> Methods,
     IReadOnlyList<DexClassInfo> Classes, IReadOnlyList<DexDefinedMethodInfo> DefinedMethods, string? Warning);
@@ -165,8 +165,8 @@ public static class DexIdentifierInspector
                 throw new InvalidDataException("class_data member count exceeds the safety limit");
             SkipEncodedFields(data, ref cursor, staticFields);
             SkipEncodedFields(data, ref cursor, instanceFields);
-            ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, result);
-            ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, result);
+            ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, strings, types, result);
+            ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, strings, types, result);
         }
         return result;
     }
@@ -185,7 +185,7 @@ public static class DexIdentifierInspector
     }
 
     private static void ReadEncodedMethods(ReadOnlySpan<byte> data, ref int cursor, uint count, bool direct,
-        string declaringType, IReadOnlyList<DexMethodInfo> methodIds, List<DexDefinedMethodInfo> output)
+        string declaringType, IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<string> strings, IReadOnlyList<string> types, List<DexDefinedMethodInfo> output)
     {
         uint methodIndex = 0;
         for (uint i = 0; i < count; i++)
@@ -204,7 +204,7 @@ public static class DexIdentifierInspector
             DexCodeItemInfo? codeItem = codeOffset == 0 ? null : DexCodeItemInspector.InspectBuffer(data, codeOffset);
             if (codeItem?.Warning is not null)
                 throw new InvalidDataException($"Invalid code_item for {declaringType}->{method.Name}: {codeItem.Warning}");
-            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem));
+            var debugInfo = codeItem is { DebugInfoOffset: > 0 }\n                ? DexDebugInfoInspector.Inspect(data.ToArray(), codeItem.DebugInfoOffset, strings, types, codeItem.InstructionCount, codeItem.RegistersSize)\n                : null;\n            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem, debugInfo));
         }
     }
 

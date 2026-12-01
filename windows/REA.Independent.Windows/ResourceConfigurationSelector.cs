@@ -92,6 +92,7 @@ public static class ResourceConfigurationSelector
         var ordered = matches
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
+            .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue || x.Config.ScreenHeightDp.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue && x.Config.ScreenHeightDp.HasValue)
             .ThenBy(x => (request.ScreenWidthDp ?? 0) - (x.Config.ScreenWidthDp ?? 0) +
                          (request.ScreenHeightDp ?? 0) - (x.Config.ScreenHeightDp ?? 0))

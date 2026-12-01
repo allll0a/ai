@@ -33,7 +33,7 @@ public sealed class DexCodeItemInspectorTests
     [Fact]
     public void StopsSafelyAtUnsupportedOpcode()
     {
-        var bytes = CreateCodeItem(0x002e, 0x000f);
+        var bytes = CreateCodeItem(0x003e, 0x000f);
 
         var report = DexCodeItemInspector.Inspect(bytes, 112);
 

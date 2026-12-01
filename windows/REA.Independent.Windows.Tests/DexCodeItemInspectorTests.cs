@@ -126,6 +126,45 @@ public sealed class DexCodeItemInspectorTests
     }
 
     [Fact]
+    public void ResolvesGotoTargetToInstructionBoundary()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0128, 0x000e), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("goto", report.Instructions[0].Mnemonic);
+        Assert.Contains("target=0x1", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void RejectsGotoTargetOutsideInstructionArray()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0328, 0x000e), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("Invalid goto target", report.Note);
+    }
+
+    [Fact]
+    public void RejectsBranchTargetInsideInstructionOperand()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0029, 1, 0x000e), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("instruction boundary", report.Note);
+    }
+
+    [Fact]
+    public void DecodesConditionalBranchAndUsesCorrectRegisterOrder()
+    {
+        var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x2132, 2, 0x000e, 0x000e), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("if-test", report.Instructions[0].Mnemonic);
+        Assert.Contains("v2, v1", report.Instructions[0].Operands);
+        Assert.Contains("target=0x2", report.Instructions[0].Operands);
+    }
+
+    [Fact]
     public void DecodesPackedSwitchPayload()
     {
         var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0100, 1, 5, 0, 2, 0), 112);

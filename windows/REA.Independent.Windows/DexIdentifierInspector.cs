@@ -7,7 +7,7 @@ namespace REA.Independent.Windows;
 public sealed record DexFieldInfo(string DeclaringType, string Type, string Name);
 public sealed record DexMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters);
 public sealed record DexClassInfo(string Type, string? SuperType, uint AccessFlags, string? SourceFile);
-public sealed record DexDefinedMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters, uint AccessFlags, uint CodeOffset, bool IsDirect);
+public sealed record DexDefinedMethodInfo(string DeclaringType, string Name, string ReturnType, IReadOnlyList<string> Parameters, uint AccessFlags, uint CodeOffset, bool IsDirect, DexCodeItemInfo? CodeItem);
 public sealed record DexIdentifierReport(IReadOnlyList<string> Strings, IReadOnlyList<string> Types,
     IReadOnlyList<DexFieldInfo> Fields, IReadOnlyList<DexMethodInfo> Methods,
     IReadOnlyList<DexClassInfo> Classes, IReadOnlyList<DexDefinedMethodInfo> DefinedMethods, string? Warning);
@@ -201,7 +201,10 @@ public static class DexIdentifierInspector
             var method = methodIds[checked((int)methodIndex)];
             if (!string.Equals(method.DeclaringType, declaringType, StringComparison.Ordinal))
                 throw new InvalidDataException("encoded method declaring class does not match class_data");
-            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct));
+            DexCodeItemInfo? codeItem = codeOffset == 0 ? null : DexCodeItemInspector.Inspect(data, codeOffset);
+            if (codeItem?.Warning is not null)
+                throw new InvalidDataException($"Invalid code_item for {declaringType}->{method.Name}: {codeItem.Warning}");
+            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem));
         }
     }
 

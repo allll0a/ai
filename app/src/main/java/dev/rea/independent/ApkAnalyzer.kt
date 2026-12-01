@@ -43,10 +43,7 @@ class ApkAnalyzer(private val context: Context) {
         } else {
             info.signatures?.map { it.toByteArray() }.orEmpty()
         }
-        val signerFingerprints = signerBytes.map { bytes ->
-            MessageDigest.getInstance("SHA-256").digest(bytes)
-                .joinToString(":") { "%02X".format(it) }
-        }.distinct().sorted()
+        val signerFingerprints = signerBytes.map(CertificateFingerprint::sha256).distinct().sorted()
         val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         return ApkReport(
             fileName = apk.name, fileSizeBytes = apk.length(),

@@ -34,9 +34,50 @@ public static class DexCodeItemInspector
             if (tries > 0)
             {
                 if ((instructionCount & 1) != 0) cursor += 2; // 4-byte alignment padding
-                cursor += (ulong)tries * 8UL;
-                if (cursor > (ulong)data.Length)
+                if (cursor + (ulong)tries * 8UL > (ulong)data.Length)
                     throw new InvalidDataException("try_item array exceeds DEX bounds");
+                int tryStart = checked((int)cursor);
+                var handlerOffsets = new ushort[tries];
+                for (int i = 0; i < tries; i++)
+                {
+                    int item = tryStart + i * 8;
+                    uint startAddress = U32(data, item);
+                    ushort coveredUnits = U16(data, item + 4);
+                    ushort handlerOffset = U16(data, item + 6);
+                    if ((ulong)startAddress + coveredUnits > instructionCount)
+                        throw new InvalidDataException("try_item instruction range exceeds code_item");
+                    handlerOffsets[i] = handlerOffset;
+                }
+                cursor += (ulong)tries * 8UL;
+                int handlerListStart = checked((int)cursor);
+                int handlerCursor = handlerListStart;
+                uint handlerCount = ReadUleb128(data, ref handlerCursor);
+                if (handlerCount > 65535) throw new InvalidDataException("encoded catch handler count exceeds safety limit");
+                var handlerStarts = new HashSet<ushort>();
+                for (uint i = 0; i < handlerCount; i++)
+                {
+                    int relativeOffset = handlerCursor - handlerListStart;
+                    if (relativeOffset > ushort.MaxValue) throw new InvalidDataException("catch handler offset exceeds try_item range");
+                    handlerStarts.Add((ushort)relativeOffset);
+                    int signedSize = ReadSleb128(data, ref handlerCursor);
+                    long typedCount = Math.Abs((long)signedSize);
+                    if (typedCount > 65535) throw new InvalidDataException("typed catch handler count exceeds safety limit");
+                    for (long j = 0; j < typedCount; j++)
+                    {
+                        _ = ReadUleb128(data, ref handlerCursor); // type_idx; resolved by the identifier table layer
+                        uint address = ReadUleb128(data, ref handlerCursor);
+                        if (address >= instructionCount) throw new InvalidDataException("catch handler address is outside code_item");
+                    }
+                    if (signedSize <= 0)
+                    {
+                        uint catchAllAddress = ReadUleb128(data, ref handlerCursor);
+                        if (catchAllAddress >= instructionCount) throw new InvalidDataException("catch-all address is outside code_item");
+                    }
+                }
+                foreach (ushort handlerOffset in handlerOffsets)
+                    if (!handlerStarts.Contains(handlerOffset))
+                        throw new InvalidDataException("try_item handler_off does not reference an encoded catch handler");
+                cursor = (ulong)handlerCursor;
             }
 
             var words = new ushort[checked((int)instructionCount)];
@@ -141,6 +182,36 @@ public static class DexCodeItemInspector
             pc += width;
         }
         return result;
+    }
+
+    private static uint ReadUleb128(ReadOnlySpan<byte> data, ref int offset)
+    {
+        uint value = 0;
+        for (int i = 0; i < 5; i++)
+        {
+            if (offset >= data.Length) throw new InvalidDataException("truncated ULEB128 in code_item");
+            byte next = data[offset++];
+            if (i == 4 && (next & 0xf0) != 0) throw new InvalidDataException("ULEB128 overflow in code_item");
+            value |= (uint)(next & 0x7f) << (i * 7);
+            if ((next & 0x80) == 0) return value;
+        }
+        throw new InvalidDataException("invalid ULEB128 in code_item");
+    }
+
+    private static int ReadSleb128(ReadOnlySpan<byte> data, ref int offset)
+    {
+        int value = 0, shift = 0;
+        byte next;
+        do
+        {
+            if (offset >= data.Length || shift >= 35)
+                throw new InvalidDataException("invalid SLEB128 in code_item");
+            next = data[offset++];
+            value |= (next & 0x7f) << shift;
+            shift += 7;
+        } while ((next & 0x80) != 0);
+        if (shift < 32 && (next & 0x40) != 0) value |= -1 << shift;
+        return value;
     }
 
     private static ushort Need(ushort[] words, int pc, int index)

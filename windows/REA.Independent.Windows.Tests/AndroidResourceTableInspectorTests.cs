@@ -120,6 +120,49 @@ public class AndroidResourceTableInspectorTests
     }
 
     [Fact]
+    public void RetainsResourceConfigurationQualifiers()
+    {
+        byte[] bytes = new byte[12 + 284 + 56];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0, 2), 0x0002);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(2, 2), 12);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8, 4), 1);
+        int package = 12;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package, 2), 0x0200);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(package + 2, 2), 284);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 4, 4), 340);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(package + 8, 4), 0x7f);
+        int type = package + 284;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type, 2), 0x0201);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 2, 2), 36);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 4, 4), 56);
+        bytes[type + 8] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 12, 4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 16, 4), 40);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 20, 4), 16);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 24, 2), 310);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 26, 2), 260);
+        bytes[type + 28] = (byte)'e'; bytes[type + 29] = (byte)'n';
+        bytes[type + 30] = (byte)'U'; bytes[type + 31] = (byte)'S';
+        bytes[type + 32] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 34, 2), 240);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 36, 4), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 40, 2), 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 44, 4), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 48, 2), 8);
+        bytes[type + 51] = 0x10;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 52, 4), 7);
+
+        var report = AndroidResourceTableInspector.Inspect(bytes);
+        Assert.Null(report.Warning);
+        var value = Assert.Single(Assert.Single(report.Packages).Values);
+        Assert.Contains("mcc=310", value.Configuration);
+        Assert.Contains("mnc=260", value.Configuration);
+        Assert.Contains("en-rUS", value.Configuration);
+        Assert.Contains("land", value.Configuration);
+        Assert.Contains("density=240dpi", value.Configuration);
+    }
+    [Fact]
     public void RejectsNonResourceAndTruncatedTables()
     {
         Assert.NotNull(AndroidResourceTableInspector.Inspect(new byte[] { 1, 0, 8, 0, 8, 0, 0, 0 }).Warning);

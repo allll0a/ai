@@ -254,13 +254,13 @@ public static class DexCodeItemInspector
                     break;
                 }
                 case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
-                    width = 2; mnemonic = "if-test";
+                    width = 2; mnemonic = new[] { "if-eq", "if-ne", "if-lt", "if-ge", "if-gt", "if-le" }[op - 0x32];
                     int ifOffset = (short)Need(words, pc, 1);
                     long ifTarget = (long)pc + ifOffset;
                     branchTargets.Add(((uint)pc, ifTarget, mnemonic));
                     operands = $"v{c}, v{b}, offset={ifOffset}, target=0x{ifTarget:x}"; break;
                 case 0x38: case 0x39: case 0x3a: case 0x3b: case 0x3c: case 0x3d:
-                    width = 2; mnemonic = "if-testz";
+                    width = 2; mnemonic = new[] { "if-eqz", "if-nez", "if-ltz", "if-gez", "if-gtz", "if-lez" }[op - 0x38];
                     int ifZeroOffset = (short)Need(words, pc, 1);
                     long ifZeroTarget = (long)pc + ifZeroOffset;
                     branchTargets.Add(((uint)pc, ifZeroTarget, mnemonic));
@@ -375,6 +375,16 @@ public static class DexCodeItemInspector
                 for (int i = 0; i < size; i++)
                 {
                     int key = pending.Packed ? checked(firstKey + i) : ReadInt32(words, keysStart + i * 2);
+                    if (!pending.Packed && i > 0)
+                    {
+                        int previousKey = ReadInt32(words, keysStart + (i - 1) * 2);
+                        if (key <= previousKey)
+                        {
+                            complete = false;
+                            note = $"Sparse-switch keys must be strictly increasing; found {previousKey} followed by {key} at payload 0x{pending.Payload:x}";
+                            return result;
+                        }
+                    }
                     int relativeTarget = ReadInt32(words, targetsStart + i * 2);
                     long absoluteTarget = (long)pending.Source + relativeTarget;
                     if (absoluteTarget < 0 || absoluteTarget >= words.Length || !instructionStarts.Contains(absoluteTarget))

@@ -1,6 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
-
 namespace REA.Independent.Windows;
 
 public sealed record DexSectionInfo(string Name, uint Count, uint Offset, uint ItemSize);
@@ -32,7 +30,7 @@ public static class DexHeaderInspector
             data[5] < '0' || data[5] > '9' || data[6] < '0' || data[6] > '9')
             return Invalid("Invalid DEX magic");
         string version = System.Text.Encoding.ASCII.GetString(data.Slice(4, 3));
-        if (version is not ("035" or "037" or "038" or "039" or "040" or "041"))
+        if (version is not ("035" or "037" or "038" or "039" or "040"))
             return Invalid("Unsupported DEX version " + version);
 
         uint fileSize = U32(data, 0x20), headerSize = U32(data, 0x24), endian = U32(data, 0x28);

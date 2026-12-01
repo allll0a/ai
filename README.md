@@ -1,30 +1,30 @@
 # REA Independent — Android
 
-An independent, clean-room Android companion for reverse-engineering workflows. This repository hosts the Android app and its local-first analysis foundation; it does not copy REA's implementation.
+An independent, clean-room Android companion for reverse-engineering workflows. It is not a port or copy of REA's implementation.
 
 ## Current MVP
-- Import an APK with Android's Storage Access Framework.
-- Read APK package metadata using Android PackageManager.
-- Display package name, version, SDK bounds, and requested permissions.
-- Calculate a SHA-256 digest locally.
-- Keep analysis on-device. Optional AI-assisted interpretation is an extension point and is disabled by default.
+- Import APK files through Android's Storage Access Framework.
+- Read package name, version, min/target SDK and requested permissions.
+- Inventory DEX entries, native `.so` libraries and resource-file count from the APK ZIP archive.
+- Calculate file size and SHA-256 locally.
+- No APK contents are uploaded; optional AI-assisted interpretation is not connected and remains opt-in future work.
 
 ## Build
-Requirements: JDK 17 and Android SDK (API 35).
+Requirements: JDK 17, Android SDK API 35, and Gradle 8.11.1.
 
 ```bash
 gradle assembleDebug
 ```
 
-Or open the repository in Android Studio and sync the Gradle project. The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
+Or open the project in Android Studio and sync the Gradle project. The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions builds this artifact on pushes to `main`.
 
 ## Architecture
 - `app`: Kotlin + Jetpack Compose UI.
-- `ApkAnalyzer`: local APK metadata and SHA-256 analysis.
-- Future modules: DEX inspection, resource/manifest decoding, ADB/logcat integration, and an explicitly configured optional AI provider.
+- `ApkAnalyzer`: Android PackageManager metadata, ZIP inventory and SHA-256.
+- Planned: binary AndroidManifest/resource decoding, DEX disassembly/decompilation, native ELF inspection, ADB/logcat integration, and an explicitly configured optional AI provider.
 
 ## Scope and safety
-Only analyze APKs you are authorized to inspect. The first milestone performs metadata inspection; it does not claim full Java decompilation or native binary analysis.
+This milestone is an APK metadata and archive inventory tool, not a full decompiler or a replacement for all REA capabilities. Analyze only APKs you are authorized to inspect. Results are processed locally on-device.
 
 ## License
 Project code: MIT. Third-party tools and libraries retain their own licenses.

@@ -91,6 +91,7 @@ public static class ResourceConfigurationSelector
         // density matching to the remaining compatible candidates.
         var ordered = matches
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
+            .ThenByDescending(x => LocaleSpecificity(x.Config.Locale))
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue || x.Config.ScreenHeightDp.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue && x.Config.ScreenHeightDp.HasValue)
@@ -191,6 +192,9 @@ public static class ResourceConfigurationSelector
         }
         return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, densityKind, densityDpi, unsupported);
     }
+
+    private static int LocaleSpecificity(string? locale) =>
+        locale is null ? 0 : locale.Contains("-r", StringComparison.Ordinal) ? 2 : 1;
 
     private static bool SameNonDensityConfiguration(ParsedConfiguration left, ParsedConfiguration right) =>
         string.Equals(left.Locale, right.Locale, StringComparison.OrdinalIgnoreCase) &&

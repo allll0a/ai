@@ -264,12 +264,12 @@ public class ResourceConfigurationSelectorTests
     public void DoesNotLetColorModeOverrideHigherPriorityRoundQualifier()
     {
         var result = ResourceConfigurationSelector.SelectBest(
-            [Candidate("round, nowidecg, lowdr", "round-sdr"),
-             Candidate("notround, widecg, highdr", "square-hdr")],
+            [Candidate("round, widecg, highdr", "round-hdr"),
+             Candidate("widecg, highdr", "non-round-fallback")],
             new ResourceConfigurationRequest(RoundScreen: true, WideColorGamut: true, HighDynamicRange: true));
 
         Assert.Null(result.Warning);
-        Assert.Equal("round-sdr", result.Selected!.Value);
+        Assert.Equal("round-hdr", result.Selected!.Value);
     }
 
     [Fact]

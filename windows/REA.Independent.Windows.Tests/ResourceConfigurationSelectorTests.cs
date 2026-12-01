@@ -49,11 +49,11 @@ public class ResourceConfigurationSelectorTests
     public void RefusesToGuessWhenUnsupportedQualifierIsPresent()
     {
         var result = ResourceConfigurationSelector.SelectBest(
-            [Candidate("default", "base"), Candidate("density=240dpi", "hdpi")],
+            [Candidate("default", "base"), Candidate("script=Latn", "scripted")],
             new ResourceConfigurationRequest());
 
         Assert.Null(result.Selected);
-        Assert.Contains("density=240dpi", result.Warning);
+        Assert.Contains("script=Latn", result.Warning);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
-    public void TreatsUnqualifiedDensityAsMdpIAndNodpiAsFallback()
+    public void TreatsUnqualifiedDensityAsMdpIAndRanksNodpiWithoutScaling()
     {
         var candidates = new[]
         {
@@ -152,7 +152,7 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
-    public void SelectsNodpiWhenNoScalableDensityCandidateExists()
+    public void RanksNodpiAgainstTheDefaultDensity()
     {
         var result = ResourceConfigurationSelector.SelectBest(
             [Candidate("default", "base"), Candidate("nodpi", "raw")],

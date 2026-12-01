@@ -32,7 +32,7 @@ public static class DexIdentifierInspector
             var methods = ReadMethods(data, strings, types, protos);
             var classDataOffsets = ReadClassDataOffsets(data);
             var classes = ReadClasses(data, strings, types, classDataOffsets);
-            var definedMethods = ReadDefinedMethods(data, methods, classes, classDataOffsets);
+            var definedMethods = ReadDefinedMethods(data, methods, classes, classDataOffsets, image.ToArray());
             return new(strings, types, fields, methods, classes, definedMethods, null);
         }
         catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
@@ -165,7 +165,7 @@ public static class DexIdentifierInspector
                 throw new InvalidDataException("class_data member count exceeds the safety limit");
             SkipEncodedFields(data, ref cursor, staticFields);
             SkipEncodedFields(data, ref cursor, instanceFields);
-            ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, strings, types, result);
+            ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, strings, types, imageBytes, result);
             ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, strings, types, result);
         }
         return result;
@@ -185,7 +185,7 @@ public static class DexIdentifierInspector
     }
 
     private static void ReadEncodedMethods(ReadOnlySpan<byte> data, ref int cursor, uint count, bool direct,
-        string declaringType, IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<string> strings, IReadOnlyList<string> types, List<DexDefinedMethodInfo> output)
+        string declaringType, IReadOnlyList<DexMethodInfo> methodIds, IReadOnlyList<string> strings, IReadOnlyList<string> types, byte[] imageBytes, List<DexDefinedMethodInfo> output)
     {
         uint methodIndex = 0;
         for (uint i = 0; i < count; i++)
@@ -204,7 +204,10 @@ public static class DexIdentifierInspector
             DexCodeItemInfo? codeItem = codeOffset == 0 ? null : DexCodeItemInspector.InspectBuffer(data, codeOffset);
             if (codeItem?.Warning is not null)
                 throw new InvalidDataException($"Invalid code_item for {declaringType}->{method.Name}: {codeItem.Warning}");
-            var debugInfo = codeItem is { DebugInfoOffset: > 0 }\n                ? DexDebugInfoInspector.Inspect(data.ToArray(), codeItem.DebugInfoOffset, strings, types, codeItem.InstructionCount, codeItem.RegistersSize)\n                : null;\n            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem, debugInfo));
+            var debugInfo = codeItem is { DebugInfoOffset: > 0 }
+                ? DexDebugInfoInspector.Inspect(imageBytes, codeItem.DebugInfoOffset, strings, types, codeItem.InstructionCount, codeItem.RegistersSize)
+                : null;
+            output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem, debugInfo));
         }
     }
 

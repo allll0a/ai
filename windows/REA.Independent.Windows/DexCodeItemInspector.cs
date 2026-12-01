@@ -1,0 +1,153 @@
+using System.Buffers.Binary;
+using System.IO;
+
+namespace REA.Independent.Windows;
+
+public sealed record DexInstructionInfo(uint Address, ushort Opcode, string Mnemonic, string Operands, int CodeUnits);
+public sealed record DexCodeItemInfo(uint Offset, ushort RegistersSize, ushort InsSize, ushort OutsSize,
+    ushort TriesSize, uint DebugInfoOffset, uint InstructionCount, IReadOnlyList<DexInstructionInfo> Instructions,
+    bool DisassemblyComplete, string? Note, string? Warning);
+
+/// <summary>Reads a DEX code_item and safely decodes a conservative subset of common instructions.</summary>
+public static class DexCodeItemInspector
+{
+    private const uint MaximumInstructions = 2_000_000;
+
+    public static DexCodeItemInfo Inspect(ReadOnlyMemory<byte> image, uint codeOffset)
+    {
+        var data = image.Span;
+        try
+        {
+            if (codeOffset < 0x70 || (codeOffset & 3) != 0 || codeOffset > (uint)(data.Length - 16))
+                throw new InvalidDataException("code_item header offset is invalid");
+            int start = checked((int)codeOffset);
+            ushort registers = U16(data, start), ins = U16(data, start + 2);
+            ushort outs = U16(data, start + 4), tries = U16(data, start + 6);
+            uint debugOffset = U32(data, start + 8), instructionCount = U32(data, start + 12);
+            if (instructionCount > MaximumInstructions ||
+                (ulong)codeOffset + 16UL + (ulong)instructionCount * 2UL > (ulong)data.Length)
+                throw new InvalidDataException("instruction array exceeds DEX bounds or safety limit");
+            if (debugOffset != 0 && (debugOffset < 0x70 || debugOffset >= data.Length))
+                throw new InvalidDataException("debug_info_off is outside the DEX file");
+            ulong cursor = (ulong)codeOffset + 16UL + (ulong)instructionCount * 2UL;
+            if (tries > 0)
+            {
+                if ((instructionCount & 1) != 0) cursor += 2; // 4-byte alignment padding
+                cursor += (ulong)tries * 8UL;
+                if (cursor > (ulong)data.Length)
+                    throw new InvalidDataException("try_item array exceeds DEX bounds");
+            }
+
+            var words = new ushort[checked((int)instructionCount)];
+            int instructionStart = checked(start + 16);
+            for (int i = 0; i < words.Length; i++) words[i] = U16(data, instructionStart + i * 2);
+            var decoded = Decode(words, out bool complete, out string? note);
+            return new(codeOffset, registers, ins, outs, tries, debugOffset, instructionCount, decoded, complete, note, null);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
+        {
+            return new(codeOffset, 0, 0, 0, 0, 0, 0, [], false, null, ex.Message);
+        }
+    }
+
+    private static IReadOnlyList<DexInstructionInfo> Decode(ushort[] words, out bool complete, out string? note)
+    {
+        var result = new List<DexInstructionInfo>();
+        int pc = 0;
+        complete = true;
+        note = null;
+        while (pc < words.Length)
+        {
+            ushort word = words[pc];
+            byte op = (byte)word;
+            int a = word >> 8;
+            int b = (word >> 12) & 0xf;
+            int c = (word >> 8) & 0xf;
+            int width;
+            string mnemonic, operands;
+            switch (op)
+            {
+                case 0x00: width = 1; mnemonic = "nop"; operands = ""; break;
+                case 0x01: case 0x04: case 0x07:
+                    width = 1; mnemonic = op == 1 ? "move" : op == 4 ? "move-wide" : "move-object";
+                    operands = $"v{a & 0xf}, v{a >> 4}"; break;
+                case 0x02: case 0x05: case 0x08:
+                    width = 2; mnemonic = op == 2 ? "move/from16" : op == 5 ? "move-wide/from16" : "move-object/from16";
+                    operands = $"v{a}, v{Need(words, pc, 1)}"; break;
+                case 0x03: case 0x06: case 0x09:
+                    width = 3; mnemonic = op == 3 ? "move/16" : op == 6 ? "move-wide/16" : "move-object/16";
+                    operands = $"v{Need(words, pc, 1)}, v{Need(words, pc, 2)}"; break;
+                case 0x0a: case 0x0b: case 0x0c:
+                    width = 1; mnemonic = op == 0x0a ? "move-result" : op == 0x0b ? "move-result-wide" : "move-result-object";
+                    operands = $"v{a}"; break;
+                case 0x0d: width = 1; mnemonic = "move-exception"; operands = $"v{a}"; break;
+                case 0x0e: width = 1; mnemonic = "return-void"; operands = ""; break;
+                case 0x0f: case 0x10: case 0x11:
+                    width = 1; mnemonic = op == 0x0f ? "return" : op == 0x10 ? "return-wide" : "return-object";
+                    operands = $"v{a}"; break;
+                case 0x12:
+                    width = 1; mnemonic = "const/4";
+                    operands = $"v{b}, {(sbyte)(word >> 12)}"; break;
+                case 0x13: case 0x16:
+                    width = 2; mnemonic = op == 0x13 ? "const/16" : "const-wide/16";
+                    operands = $"v{a}, {(short)Need(words, pc, 1)}"; break;
+                case 0x14: case 0x17:
+                    width = 3; mnemonic = op == 0x14 ? "const" : "const-wide/32";
+                    operands = $"v{a}, {unchecked((int)((uint)Need(words, pc, 1) | ((uint)Need(words, pc, 2) << 16)))}"; break;
+                case 0x15: case 0x19:
+                    width = 2; mnemonic = op == 0x15 ? "const/high16" : "const-wide/high16";
+                    operands = $"v{a}, 0x{Need(words, pc, 1):x4}0000"; break;
+                case 0x1a: width = 2; mnemonic = "const-string"; operands = $"v{a}, string@{Need(words, pc, 1)}"; break;
+                case 0x1c: case 0x22:
+                    width = 2; mnemonic = op == 0x1c ? "const-class" : "new-instance";
+                    operands = $"v{a}, type@{Need(words, pc, 1)}"; break;
+                case 0x1d: case 0x1e: case 0x27:
+                    width = 1; mnemonic = op == 0x1d ? "monitor-enter" : op == 0x1e ? "monitor-exit" : "throw";
+                    operands = $"v{a}"; break;
+                case 0x28:
+                    width = 1; mnemonic = "goto"; operands = ((sbyte)a).ToString(); break;
+                case 0x29:
+                    width = 2; mnemonic = "goto/16"; operands = ((short)Need(words, pc, 1)).ToString(); break;
+                case 0x2a:
+                    width = 3; mnemonic = "goto/32";
+                    operands = unchecked((int)((uint)Need(words, pc, 1) | ((uint)Need(words, pc, 2) << 16))).ToString(); break;
+                case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
+                    width = 2; mnemonic = "if-test";
+                    operands = $"v{b}, v{c}, {unchecked((short)Need(words, pc, 1))}"; break;
+                case 0x38: case 0x39: case 0x3a: case 0x3b: case 0x3c: case 0x3d:
+                    width = 2; mnemonic = "if-testz";
+                    operands = $"v{a}, {unchecked((short)Need(words, pc, 1))}"; break;
+                case >= 0x6e and <= 0x72:
+                    width = 3; mnemonic = new[] { "invoke-virtual", "invoke-super", "invoke-direct", "invoke-static", "invoke-interface" }[op - 0x6e];
+                    operands = $"method@{Need(words, pc, 1)}, regs=0x{Need(words, pc, 2):x4}"; break;
+                case >= 0x74 and <= 0x78:
+                    width = 3; mnemonic = new[] { "invoke-virtual/range", "invoke-super/range", "invoke-direct/range", "invoke-static/range", "invoke-interface/range" }[op - 0x74];
+                    operands = $"method@{Need(words, pc, 1)}, range=0x{Need(words, pc, 2):x4}"; break;
+                default:
+                    complete = false;
+                    note = $"Stopped at unsupported opcode 0x{op:x2} at code-unit address 0x{pc:x}";
+                    return result;
+            }
+            if (pc > words.Length - width)
+            {
+                complete = false;
+                note = $"Truncated {mnemonic} instruction at code-unit address 0x{pc:x}";
+                return result;
+            }
+            result.Add(new((uint)pc, op, mnemonic, operands, width));
+            pc += width;
+        }
+        return result;
+    }
+
+    private static ushort Need(ushort[] words, int pc, int index)
+    {
+        if (pc + index >= words.Length) throw new InvalidDataException("truncated instruction operand");
+        return words[pc + index];
+    }
+
+    private static ushort U16(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    private static uint U32(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+}

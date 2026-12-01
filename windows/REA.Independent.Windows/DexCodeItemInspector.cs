@@ -107,6 +107,18 @@ public static class DexCodeItemInspector
             int c = (word >> 8) & 0xf;
             int width;
             string mnemonic, operands;
+            if (TryDecodePayload(words, pc, out var payload, out string? payloadError))
+            {
+                if (payloadError is not null)
+                {
+                    complete = false;
+                    note = payloadError;
+                    return result;
+                }
+                result.Add(payload!);
+                pc += payload!.CodeUnits;
+                continue;
+            }
             switch (op)
             {
                 case 0x00: width = 1; mnemonic = "nop"; operands = ""; break;
@@ -183,6 +195,70 @@ public static class DexCodeItemInspector
         }
         return result;
     }
+
+
+    private static bool TryDecodePayload(ushort[] words, int pc, out DexInstructionInfo? instruction, out string? error)
+    {
+        instruction = null;
+        error = null;
+        ushort ident = words[pc];
+        if (ident is not (0x0100 or 0x0200 or 0x0300)) return false;
+
+        ulong width;
+        string mnemonic;
+        string operands;
+        if (ident == 0x0100)
+        {
+            if (pc > words.Length - 4) { error = $"Truncated packed-switch payload at code-unit address 0x{pc:x}"; return true; }
+            int size = words[pc + 1];
+            width = 4UL + (ulong)size * 2UL;
+            if (width > (ulong)(words.Length - pc)) { error = $"Packed-switch payload exceeds instruction array at 0x{pc:x}"; return true; }
+            int firstKey = ReadInt32(words, pc + 2);
+            var targets = new List<string>(size);
+            for (int i = 0; i < size; i++) targets.Add(ReadInt32(words, pc + 4 + i * 2).ToString());
+            mnemonic = "packed-switch-payload";
+            operands = $"size={size}, first_key={firstKey}, targets=[{string.Join(", ", targets)}]";
+        }
+        else if (ident == 0x0200)
+        {
+            if (pc > words.Length - 2) { error = $"Truncated sparse-switch payload at code-unit address 0x{pc:x}"; return true; }
+            int size = words[pc + 1];
+            width = 2UL + (ulong)size * 4UL;
+            if (width > (ulong)(words.Length - pc)) { error = $"Sparse-switch payload exceeds instruction array at 0x{pc:x}"; return true; }
+            var keys = new List<string>(size);
+            var targets = new List<string>(size);
+            int targetStart = pc + 2 + size * 2;
+            for (int i = 0; i < size; i++) keys.Add(ReadInt32(words, pc + 2 + i * 2).ToString());
+            for (int i = 0; i < size; i++) targets.Add(ReadInt32(words, targetStart + i * 2).ToString());
+            mnemonic = "sparse-switch-payload";
+            operands = $"size={size}, keys=[{string.Join(", ", keys)}], targets=[{string.Join(", ", targets)}]";
+        }
+        else
+        {
+            if (pc > words.Length - 4) { error = $"Truncated fill-array-data payload at code-unit address 0x{pc:x}"; return true; }
+            int elementWidth = words[pc + 1];
+            uint size = (uint)words[pc + 2] | ((uint)words[pc + 3] << 16);
+            if (elementWidth is not (1 or 2 or 4 or 8))
+            {
+                error = $"Invalid fill-array-data element width {elementWidth} at 0x{pc:x}";
+                return true;
+            }
+            ulong byteCount = (ulong)elementWidth * size;
+            width = 4UL + (byteCount + 1UL) / 2UL;
+            if (width > (ulong)(words.Length - pc))
+            {
+                error = $"Fill-array-data payload exceeds instruction array at 0x{pc:x}";
+                return true;
+            }
+            mnemonic = "fill-array-data-payload";
+            operands = $"element_width={elementWidth}, size={size} elements ({byteCount} bytes)";
+        }
+        instruction = new((uint)pc, ident, mnemonic, operands, checked((int)width));
+        return true;
+    }
+
+    private static int ReadInt32(ushort[] words, int index) =>
+        unchecked((int)((uint)words[index] | ((uint)words[index + 1] << 16)));
 
     private static uint ReadUleb128(ReadOnlySpan<byte> data, ref int offset)
     {

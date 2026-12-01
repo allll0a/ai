@@ -54,7 +54,9 @@ public partial class MainWindow : Window
             Number(DensityBox.Text),
             (LayoutDirectionBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(),
             (ScreenSizeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(),
-            LongScreenBox.SelectedIndex switch { 0 => false, 1 => true, _ => null });
+            LongScreenBox.SelectedIndex switch { 0 => false, 1 => true, _ => null },
+            UiModeBox.SelectedIndex > 0 ? (UiModeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() : null,
+            RoundScreenBox.SelectedIndex switch { 0 => null, 1 => true, 2 => false, _ => null });
     }
 
     private static string Analyze(string path, ResourceConfigurationRequest resourceRequest)
@@ -176,7 +178,8 @@ public partial class MainWindow : Window
             $"screen={resourceRequest.ScreenWidthDp?.ToString() ?? "(unset)"}x{resourceRequest.ScreenHeightDp?.ToString() ?? "(unset)"}dp, " +
             $"density={resourceRequest.DensityDpi?.ToString() ?? "160"}dpi, " +
             $"layout={resourceRequest.LayoutDirection ?? "(unset)"}, screenSize={resourceRequest.ScreenSize ?? "(unset)"}, " +
-            $"longScreen={resourceRequest.LongScreen?.ToString() ?? "(unset)"}");
+            $"longScreen={resourceRequest.LongScreen?.ToString() ?? "(unset)"}, " +
+            $"uiMode={resourceRequest.UiMode ?? "(any)"}, roundScreen={resourceRequest.RoundScreen?.ToString() ?? "(any)"}");
         if (resourceReport is null || resourceReport.Warning is not null)
             output.AppendLine("Preview unavailable because the resource table could not be decoded.");
         else

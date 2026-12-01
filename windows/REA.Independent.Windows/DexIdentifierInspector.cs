@@ -195,7 +195,7 @@ public static class DexIdentifierInspector
             uint codeOffset = ReadUleb128(data, ref cursor);
             if (i > 0 && delta == 0) throw new InvalidDataException("encoded method index delta is not increasing");
             methodIndex = checked(methodIndex + delta);
-            if (methodIndex >= methodIds.Count) throw new InvalidDataException("encoded method index is outside method_ids");
+            if (methodIndex >= (uint)methodIds.Count) throw new InvalidDataException("encoded method index is outside method_ids");
             if (codeOffset != 0 && (codeOffset < HeaderLength || codeOffset > (uint)(data.Length - 16) || (codeOffset & 3) != 0))
                 throw new InvalidDataException("code_off does not point to a valid code_item header");
             var method = methodIds[checked((int)methodIndex)];

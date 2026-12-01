@@ -12,7 +12,7 @@ data class ApkReport(
     val versionName: String, val versionCode: Long, val minSdk: Int?,
     val targetSdk: Int?, val requestedPermissions: List<String>,
     val dexFiles: List<String>, val nativeLibraries: List<String>,
-    val resourceFileCount: Int, val sha256: String,
+    val nativeAbis: List<String>, val resourceFileCount: Int, val sha256: String,
     val signingCertificateSha256: List<String>
 )
 
@@ -52,7 +52,7 @@ class ApkAnalyzer(private val context: Context) {
             targetSdk = app?.targetSdkVersion?.takeIf { it > 0 },
             requestedPermissions = info.requestedPermissions?.toList().orEmpty().sorted(),
             dexFiles = inventory.dexFiles, nativeLibraries = inventory.nativeLibraries,
-            resourceFileCount = inventory.resourceFileCount,
+            nativeAbis = inventory.nativeAbis, resourceFileCount = inventory.resourceFileCount,
             sha256 = digest.digest().joinToString("") { "%02x".format(it) },
             signingCertificateSha256 = signerFingerprints
         )

@@ -51,7 +51,10 @@ public partial class MainWindow : Window
             Number(SmallestWidthBox.Text),
             Number(ScreenWidthBox.Text),
             Number(ScreenHeightBox.Text),
-            Number(DensityBox.Text));
+            Number(DensityBox.Text),
+            (LayoutDirectionBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(),
+            (ScreenSizeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(),
+            LongScreenBox.SelectedIndex switch { 0 => false, 1 => true, _ => null });
     }
 
     private static string Analyze(string path, ResourceConfigurationRequest resourceRequest)
@@ -171,7 +174,9 @@ public partial class MainWindow : Window
             $"night={resourceRequest.NightMode?.ToString() ?? "(unset)"}, sdk={resourceRequest.SdkVersion?.ToString() ?? "(unset)"}, " +
             $"sw={resourceRequest.SmallestWidthDp?.ToString() ?? "(unset)"}dp, " +
             $"screen={resourceRequest.ScreenWidthDp?.ToString() ?? "(unset)"}x{resourceRequest.ScreenHeightDp?.ToString() ?? "(unset)"}dp, " +
-            $"density={resourceRequest.DensityDpi?.ToString() ?? "160"}dpi");
+            $"density={resourceRequest.DensityDpi?.ToString() ?? "160"}dpi, " +
+            $"layout={resourceRequest.LayoutDirection ?? "(unset)"}, screenSize={resourceRequest.ScreenSize ?? "(unset)"}, " +
+            $"longScreen={resourceRequest.LongScreen?.ToString() ?? "(unset)"}");
         if (resourceReport is null || resourceReport.Warning is not null)
             output.AppendLine("Preview unavailable because the resource table could not be decoded.");
         else

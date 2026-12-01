@@ -207,4 +207,42 @@ public class ResourceConfigurationSelectorTests
         Assert.Equal("base", result.Selected!.Value);
         Assert.Single(result.MatchingCandidates);
     }
+    [Fact]
+    public void MatchesRequestedUiModeWithoutFallingBackToOtherDeviceModes()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("car", "car-ui"), Candidate("watch", "watch-ui"), Candidate("default", "base")],
+            new ResourceConfigurationRequest(UiMode: "car"));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("car-ui", result.Selected!.Value);
+        Assert.Equal(2, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void MatchesRoundScreenQualifier()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("round", "round-display"), Candidate("notround", "square-display"),
+             Candidate("default", "base")],
+            new ResourceConfigurationRequest(RoundScreen: true));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("round-display", result.Selected!.Value);
+        Assert.Equal(2, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void KeepsUiModeAndRoundScreenAheadOfDensitySelection()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("car, round, density=480dpi", "car-round-bitmap"),
+             Candidate("car, round, anydpi", "car-round-vector"),
+             Candidate("watch, round, anydpi", "watch-vector")],
+            new ResourceConfigurationRequest(UiMode: "car", RoundScreen: true, DensityDpi: 480));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("car-round-vector", result.Selected!.Value);
+    }
+
 }

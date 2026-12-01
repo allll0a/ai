@@ -174,9 +174,30 @@ public sealed class DexCodeItemInspectorTests
         var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x2132, 2, 0x000e, 0x000e), 112);
 
         Assert.True(report.DisassemblyComplete);
-        Assert.Equal("if-test", report.Instructions[0].Mnemonic);
+        Assert.Equal("if-eq", report.Instructions[0].Mnemonic);
         Assert.Contains("v1, v2", report.Instructions[0].Operands);
         Assert.Contains("target=0x2", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void DecodesZeroComparisonBranchMnemonic()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x0138, 2, 0x000e), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("if-eqz", report.Instructions[0].Mnemonic);
+        Assert.Contains("v1", report.Instructions[0].Operands);
+    }
+
+    [Fact]
+    public void RejectsSparseSwitchKeysThatAreNotStrictlyIncreasing()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x002c, 4, 0, 0x0000, 0x0200, 2, 9, 0, 7, 0, 3, 0, 4, 0), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("Sparse-switch keys must be strictly increasing", report.Note);
     }
 
     [Fact]

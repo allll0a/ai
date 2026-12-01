@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private static string Analyze(string path)
     {
         var info = new FileInfo(path);
-        var dex = new List<string>();
+        var dex = new List<(string Path, string Details)>();
         var native = new List<(string Path, string Details)>();
         var abis = new SortedSet<string>(StringComparer.Ordinal);
         var resourceCount = 0;
@@ -49,7 +49,7 @@ public partial class MainWindow : Window
             foreach (var entry in archive.Entries)
             {
                 var name = entry.FullName;
-                if (IsDex(name)) dex.Add(name);
+                if (IsDex(name)) dex.Add((name, ReadDexDetails(entry)));
                 else if (name.StartsWith("lib/", StringComparison.Ordinal) &&
                          name.EndsWith(".so", StringComparison.OrdinalIgnoreCase))
                 {
@@ -90,7 +90,12 @@ public partial class MainWindow : Window
         output.AppendLine($"SHA-256:          {hash}");
         output.AppendLine();
         output.AppendLine($"DEX files ({dex.Count}):");
-        foreach (var item in dex.OrderBy(x => x, StringComparer.Ordinal)) output.AppendLine("  • " + item);
+        foreach (var item in dex.OrderBy(x => x.Path, StringComparer.Ordinal))
+{
+    output.AppendLine("  • " + item.Path);
+    foreach (var line in item.Details.Split(Environment.NewLine))
+        output.AppendLine("      " + line);
+}
         if (dex.Count == 0) output.AppendLine("  (none found)");
         output.AppendLine();
         output.AppendLine($"Native ABIs ({abis.Count}): {string.Join(", ", abis)}");
@@ -192,6 +197,26 @@ public partial class MainWindow : Window
                digits.ToString().All(char.IsAsciiDigit);
     }
 
+    private static string ReadDexDetails(ZipArchiveEntry entry)
+    {
+        const long maximumInspectionSize = 256L * 1024 * 1024;
+        if (entry.Length > maximumInspectionSize)
+            return "Skipped: DEX file exceeds 256 MiB inspection limit";
+        using var input = entry.Open();
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        var report = DexHeaderInspector.Inspect(buffer.ToArray());
+        if (report.Warning is not null) return "Warning: " + report.Warning;
+        var lines = new List<string>
+        {
+            $"DEX version: {report.Version}; declared size: {FormatBytes(report.FileSize)}",
+            $"Checksum: 0x{report.Checksum:x8}; SHA-1: {report.SignatureSha1}",
+            $"Map offset: 0x{report.MapOffset:x}; data: {FormatBytes(report.DataSize)} at 0x{report.DataOffset:x}"
+        };
+        foreach (var section in report.Sections)
+            lines.Add($"{section.Name}: {section.Count:N0} (offset 0x{section.Offset:x})");
+        return string.Join(Environment.NewLine, lines);
+    }
     private static string ReadElfDetails(ZipArchiveEntry entry)
     {
         const long maximumInspectionSize = 128L * 1024 * 1024;

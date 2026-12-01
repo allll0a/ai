@@ -103,6 +103,7 @@ public static class ResourceConfigurationSelector
                 if (int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)) sdk = parsed;
                 else unsupported.Add(token);
             }
+            else if (token == "qualified") { /* Empty known configuration payload: treat as default. */ }
             else if (IsLocale(token)) locale = token;
             else if (token.StartsWith("mcc=", StringComparison.Ordinal) ||
                      token.StartsWith("mnc=", StringComparison.Ordinal) ||

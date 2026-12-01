@@ -225,6 +225,15 @@ public static class DexCodeItemInspector
                     long goto32Target = (long)pc + goto32Offset;
                     branchTargets.Add(((uint)pc, goto32Target, mnemonic));
                     operands = $"offset={goto32Offset}, target=0x{goto32Target:x}"; break;
+                case >= 0x2d and <= 0x31:
+                {
+                    width = 2;
+                    string[] names = ["cmpl-float", "cmpg-float", "cmpl-double", "cmpg-double", "cmp-long"];
+                    mnemonic = names[op - 0x2d];
+                    ushort regs = Need(words, pc, 1);
+                    operands = $"v{a}, v{regs & 0xff}, v{regs >> 8}";
+                    break;
+                }
                 case 0x26: case 0x2b: case 0x2c:
                 {
                     width = 3;
@@ -262,6 +271,20 @@ public static class DexCodeItemInspector
                 case >= 0x74 and <= 0x78:
                     width = 3; mnemonic = new[] { "invoke-virtual/range", "invoke-super/range", "invoke-direct/range", "invoke-static/range", "invoke-interface/range" }[op - 0x74];
                     operands = $"method@{Need(words, pc, 1)}, range=0x{Need(words, pc, 2):x4}"; break;
+                case >= 0x7b and <= 0x8f:
+                {
+                    width = 1;
+                    string[] names =
+                    [
+                        "neg-int", "not-int", "neg-long", "not-long", "neg-float", "neg-double",
+                        "int-to-long", "int-to-float", "int-to-double", "long-to-int", "long-to-float",
+                        "long-to-double", "float-to-int", "float-to-long", "float-to-double",
+                        "double-to-int", "double-to-long", "double-to-float", "int-to-byte", "int-to-char", "int-to-short"
+                    ];
+                    mnemonic = names[op - 0x7b];
+                    operands = $"v{c}, v{b}";
+                    break;
+                }
                 case >= 0x90 and <= 0xaf:
                 {
                     width = 2;

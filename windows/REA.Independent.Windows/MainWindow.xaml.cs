@@ -115,6 +115,21 @@ public partial class MainWindow : Window
                     output.AppendLine(new string(' ', (Math.Min(element.Depth, 12) + 1) * 2) +
                                       attribute.Name + " = " + attribute.Value);
             }
+            var permissions = manifestReport.Elements
+                .Where(e => e.Name.StartsWith("uses-permission", StringComparison.Ordinal))
+                .Select(e => e.Attributes.FirstOrDefault(a => a.Name == "name")?.Value)
+                .Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().OrderBy(v => v).ToList();
+            output.AppendLine();
+            output.AppendLine($"Declared permissions ({permissions.Count}):");
+            foreach (var permission in permissions) output.AppendLine("  " + permission);
+            var componentKinds = new[] { "activity", "activity-alias", "service", "receiver", "provider" };
+            output.AppendLine();
+            output.AppendLine("Application components:");
+            foreach (var component in manifestReport.Elements.Where(e => componentKinds.Contains(e.Name)))
+            {
+                var componentName = component.Attributes.FirstOrDefault(a => a.Name == "name")?.Value ?? "(unnamed)";
+                output.AppendLine($"  {component.Name}: {componentName}");
+            }
         }
         output.AppendLine();
         output.AppendLine("Limitations: resource-table decoding, DEX disassembly/decompilation,");

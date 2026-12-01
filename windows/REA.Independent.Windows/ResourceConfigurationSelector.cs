@@ -101,12 +101,18 @@ public static class ResourceConfigurationSelector
             .ThenByDescending(x => x.Config.SdkVersion ?? 0)
             .ToArray();
 
-        var densityPool = ordered.Where(x => x.Config.DensityKind == DensityKind.Any).ToArray();
+        // Density is a special case in Android matching: it is considered only
+        // after the higher-precedence qualifiers have narrowed the candidate set.
+        // In particular, an anydpi drawable must not override a more specific locale,
+        // orientation, night-mode, or screen-size match.
+        var bestNonDensity = ordered[0].Config;
+        var bestPool = ordered.Where(x => SameNonDensityConfiguration(x.Config, bestNonDensity)).ToArray();
+        var densityPool = bestPool.Where(x => x.Config.DensityKind == DensityKind.Any).ToArray();
         if (densityPool.Length > 0)
             return new(densityPool[0].Value, ordered.Select(x => x.Value).ToArray(), null);
 
         int requestedDensity = request.DensityDpi is > 0 ? request.DensityDpi.Value : 160;
-        var scalable = ordered.Where(x => x.Config.DensityKind is DensityKind.Numeric or DensityKind.Default or DensityKind.NoDensity).ToArray();
+        var scalable = bestPool.Where(x => x.Config.DensityKind is DensityKind.Numeric or DensityKind.Default or DensityKind.NoDensity).ToArray();
         if (scalable.Length > 0)
         {
             var best = scalable[0];
@@ -185,6 +191,15 @@ public static class ResourceConfigurationSelector
         }
         return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, densityKind, densityDpi, unsupported);
     }
+
+    private static bool SameNonDensityConfiguration(ParsedConfiguration left, ParsedConfiguration right) =>
+        string.Equals(left.Locale, right.Locale, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(left.Orientation, right.Orientation, StringComparison.Ordinal) &&
+        left.NightMode == right.NightMode &&
+        left.SdkVersion == right.SdkVersion &&
+        left.SmallestWidthDp == right.SmallestWidthDp &&
+        left.ScreenWidthDp == right.ScreenWidthDp &&
+        left.ScreenHeightDp == right.ScreenHeightDp;
 
     private static int EffectiveDensity(ParsedConfiguration configuration) =>
         configuration.DensityKind switch

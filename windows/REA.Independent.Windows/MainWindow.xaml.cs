@@ -215,6 +215,9 @@ public partial class MainWindow : Window
         };
         foreach (var section in report.Sections)
             lines.Add($"{section.Name}: {section.Count:N0} (offset 0x{section.Offset:x})");
+        lines.Add($"Map items: {report.MapItems.Count}");
+        foreach (var item in report.MapItems)
+            lines.Add($"  {item.Name}: {item.Count:N0} (offset 0x{item.Offset:x})");
         return string.Join(Environment.NewLine, lines);
     }
     private static string ReadElfDetails(ZipArchiveEntry entry)

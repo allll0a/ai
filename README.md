@@ -1,30 +1,28 @@
-# REA Independent — Android
+# REA Independent
 
-An independent, clean-room Android companion for reverse-engineering workflows. It is not a port or copy of REA's implementation.
+An independent, clean-room implementation inspired by reverse-engineering workflows. This project does not copy REA's implementation.
 
-## Current MVP
-- Import APK files through Android's Storage Access Framework.
-- Read package name, version, min/target SDK and requested permissions.
-- Inventory DEX entries, native `.so` libraries, native ABI folders and resource-file count from the APK ZIP archive.
-- Calculate file size, APK SHA-256 and signing-certificate SHA-256 fingerprints locally.
-- No APK contents are uploaded; optional AI-assisted interpretation is not connected and remains opt-in future work.
+## Windows (primary desktop target)
+The native Windows desktop MVP is a .NET 8 WPF application. It can open APKs, calculate SHA-256, inventory DEX/native/resource entries, identify ABI folders, and inspect common ELF machine types.
 
-## Build
-Requirements: JDK 17, Android SDK API 35, and Gradle 8.11.1.
+Build on Windows with the .NET 8 SDK:
 
-```bash
-gradle assembleDebug
+```powershell
+dotnet build windows/REA.Independent.Windows/REA.Independent.Windows.csproj -c Release
+dotnet run --project windows/REA.Independent.Windows/REA.Independent.Windows.csproj
 ```
 
-Or open the project in Android Studio and sync the Gradle project. The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions builds this artifact on pushes to `main`.
+See [Windows project notes](windows/README.md). Windows CI builds this desktop project on changes to `windows/**`.
 
-## Architecture
-- `app`: Kotlin + Jetpack Compose UI.
-- `ApkAnalyzer`: Android PackageManager metadata, ZIP inventory, signing fingerprints and SHA-256.
-- Planned: binary AndroidManifest/resource decoding, DEX disassembly/decompilation, native ELF inspection, ADB/logcat integration, Windows desktop client, and an explicitly configured optional AI provider.
+## Android companion
+The Kotlin/Jetpack Compose Android MVP imports APKs and reports package metadata, permissions, DEX inventory, native libraries and ABIs, resource-entry counts, APK SHA-256 and signing-certificate fingerprints.
 
-## Scope and safety
-This milestone is an APK metadata and archive inventory tool, not a full decompiler or a replacement for all REA capabilities. Analyze only APKs you are authorized to inspect. Results are processed locally on-device.
+Build requirements: JDK 17, Android SDK API 35, Gradle 8.11.1. Run `gradle assembleDebug` or open the Android project in Android Studio. GitHub Actions publishes a debug APK artifact.
+
+## Scope
+Neither client is a full REA replacement yet. Android binary manifest/resource decoding, DEX disassembly/decompilation, deeper ELF section/symbol analysis, ADB/logcat integration and parity with the original feature set remain future work. The current Windows MVP focuses on APK archive and ELF-header inspection.
+
+All analysis is local. Analyze only packages you are authorized to inspect.
 
 ## License
 Project code: MIT. Third-party tools and libraries retain their own licenses.

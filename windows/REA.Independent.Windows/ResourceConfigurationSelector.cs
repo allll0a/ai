@@ -86,15 +86,17 @@ public static class ResourceConfigurationSelector
         if (matches.Count == 0)
             return new(null, [], "No candidate matches the requested supported configuration.");
 
-        // Among matching candidates, prefer a specified requested qualifier over its
-        // unqualified fallback, then the newest compatible SDK version.
+        // Android evaluates smallest-width before the current available width/height.
+        // When both w/h are specified, that pair is strongly preferred over a single
+        // dimension; within a dimension group, choose the closest non-exceeding match.
         var ordered = matches
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
+            .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
+            .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue && x.Config.ScreenHeightDp.HasValue)
+            .ThenBy(x => (request.ScreenWidthDp ?? 0) - (x.Config.ScreenWidthDp ?? 0) +
+                         (request.ScreenHeightDp ?? 0) - (x.Config.ScreenHeightDp ?? 0))
             .ThenByDescending(x => requestedOrientation is not null && x.Config.Orientation is not null)
             .ThenByDescending(x => request.NightMode.HasValue && x.Config.NightMode.HasValue)
-            .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
-            .ThenByDescending(x => x.Config.ScreenWidthDp ?? 0)
-            .ThenByDescending(x => x.Config.ScreenHeightDp ?? 0)
             .ThenByDescending(x => x.Config.SdkVersion ?? 0)
             .ToArray();
         return new(ordered[0].Value, ordered.Select(x => x.Value).ToArray(), null);

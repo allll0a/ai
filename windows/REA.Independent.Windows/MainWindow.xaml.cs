@@ -190,7 +190,7 @@ public partial class MainWindow : Window
             }
         }
         output.AppendLine();
-        output.AppendLine("Limitations: resource configuration variants, DEX decompilation,");
+        output.AppendLine("Limitations: resource configuration variant selection/merging (qualifiers are displayed), DEX decompilation,");
         output.AppendLine("APK signature verification and ADB/logcat integration are not implemented yet.");
         return output.ToString();
     }

@@ -108,7 +108,7 @@ public static class ResourceConfigurationSelector
             .ThenByDescending(x => LocaleSpecificity(x.Config.Locale))
             .ThenByDescending(x => requestedLayoutDirection is not null && x.Config.LayoutDirection is not null)
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
-            .ThenByDescending(x => x.Config.ScreenSize is not null)
+            .ThenByDescending(x => ScreenSizeRank(x.Config.ScreenSize))
             .ThenByDescending(x => x.Config.LongScreen.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue || x.Config.ScreenHeightDp.HasValue)
             .ThenByDescending(x => x.Config.ScreenWidthDp.HasValue && x.Config.ScreenHeightDp.HasValue)

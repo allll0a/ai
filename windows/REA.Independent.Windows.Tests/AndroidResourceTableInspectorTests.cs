@@ -159,8 +159,6 @@ public class AndroidResourceTableInspectorTests
         bytes[type + 64] = (byte)'X';
         bytes[type + 68] = 2; // round
         bytes[type + 69] = 0x0a; // wide color gamut and high dynamic range
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 60, 2), 8);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 64, 4), 0);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(type + 80, 2), 8);
         bytes[type + 83] = 0x10;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(type + 84, 4), 7);

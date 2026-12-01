@@ -44,23 +44,27 @@ public static class AndroidResourceTableInspector
             var chunk = data.Slice(offset, (int)chunkSize);
             chunks++;
 
-            if (type == StringPoolChunk)
+            try
             {
-                if (globals.Count != 0) return Invalid("Multiple top-level resource string pools are unsupported");
-                globals.AddRange(ReadStringPool(chunk, headerSize));
+                if (type == StringPoolChunk)
+                {
+                    if (globals.Count != 0) return Invalid("Multiple top-level resource string pools are unsupported");
+                    globals.AddRange(ReadStringPool(chunk, headerSize));
+                }
+                else if (type == PackageChunk)
+                {
+                    if (headerSize < 284 || chunkSize < headerSize)
+                        return Invalid("Resource package header is truncated");
+                    uint packageId = U32(chunk, 8);
+                    string packageName = ReadUtf16Fixed(chunk.Slice(12, 256));
+                    uint typeStringsOffset = U32(chunk, 268);
+                    uint keyStringsOffset = U32(chunk, 276);
+                    var typeNames = ReadPackagePool(chunk, typeStringsOffset);
+                    var keyNames = ReadPackagePool(chunk, keyStringsOffset);
+                    packages.Add(new(packageId, packageName, typeNames, keyNames));
+                }
             }
-            else if (type == PackageChunk)
-            {
-                if (headerSize < 284 || chunkSize < headerSize)
-                    return Invalid("Resource package header is truncated");
-                uint packageId = U32(chunk, 8);
-                string packageName = ReadUtf16Fixed(chunk.Slice(12, 256));
-                uint typeStringsOffset = U32(chunk, 268);
-                uint keyStringsOffset = U32(chunk, 276);
-                var typeNames = ReadPackagePool(chunk, typeStringsOffset);
-                var keyNames = ReadPackagePool(chunk, keyStringsOffset);
-                packages.Add(new(packageId, packageName, typeNames, keyNames));
-            }
+            catch (InvalidDataException ex) { return Invalid("Malformed resource table: " + ex.Message); }
             offset += (int)chunkSize;
         }
 
@@ -71,12 +75,12 @@ public static class AndroidResourceTableInspector
     private static IReadOnlyList<string> ReadPackagePool(ReadOnlySpan<byte> package, uint relative)
     {
         if (relative == 0) return [];
-        if (relative > package.Length - 8) throw new InvalidDataException("String pool offset outside package");
+        if (relative > (uint)(package.Length - 8)) throw new InvalidDataException("String pool offset outside package");
         int start = (int)relative;
         if (U16(package, start) != StringPoolChunk) throw new InvalidDataException("Expected package string pool");
         uint header = U16(package, start + 2);
         uint size = U32(package, start + 4);
-        if (size < header || size > package.Length - start) throw new InvalidDataException("Invalid package string pool");
+        if (size < header || size > (uint)(package.Length - start)) throw new InvalidDataException("Invalid package string pool");
         return ReadStringPool(package.Slice(start, (int)size), header);
     }
 

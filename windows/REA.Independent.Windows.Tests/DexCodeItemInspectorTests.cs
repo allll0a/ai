@@ -198,12 +198,34 @@ public sealed class DexCodeItemInspectorTests
     public void DecodesPackedSwitchInstructionAndResolvesPayload()
     {
         var report = DexCodeItemInspector.Inspect(
-            CreateCodeItem(0x002b, 4, 0, 0x0000, 0x0100, 1, 5, 0, 2, 0), 112);
+            CreateCodeItem(0x002b, 4, 0, 0x0000, 0x0100, 1, 5, 0, 3, 0), 112);
 
         Assert.True(report.DisassemblyComplete);
         Assert.Equal("packed-switch", report.Instructions[0].Mnemonic);
         Assert.Contains("payload@0x4", report.Instructions[0].Operands);
         Assert.Equal("packed-switch-payload", report.Instructions[^1].Mnemonic);
+        Assert.Contains("resolved_targets=[5->0x3]", report.Instructions[^1].Operands);
+    }
+
+    [Fact]
+    public void ResolvesSparseSwitchCaseTargets()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x002c, 4, 0, 0x0000, 0x0200, 1, 7, 0, 3, 0), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Contains("resolved_targets=[7->0x3]", report.Instructions[^1].Operands);
+    }
+
+    [Fact]
+    public void RejectsSwitchCaseTargetInsideInstructionOperand()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x002b, 4, 0, 0x0000, 0x0100, 1, 5, 0, 2, 0), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("Invalid packed-switch case target", report.Note);
+        Assert.Contains("instruction boundary", report.Note);
     }
 
     [Fact]

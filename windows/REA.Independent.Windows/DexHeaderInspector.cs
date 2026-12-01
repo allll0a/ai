@@ -71,12 +71,15 @@ public static class DexHeaderInspector
                 ushort unused = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(itemOffset + 2, 2));
                 uint count = U32(data, itemOffset + 4);
                 uint offset = U32(data, itemOffset + 8);
-                if (unused != 0 || count == 0 || offset >= fileSize || !seenTypes.Add(type) ||
-                    (i > 0 && offset < previousOffset))
+                if (unused != 0 || count == 0 || offset < HeaderLength || offset >= fileSize ||
+                    !seenTypes.Add(type) || (i > 0 && offset < previousOffset) ||
+                    (type == 0x1000 && (count != 1 || offset != mapOffset)))
                     return Invalid("Invalid DEX map item");
                 previousOffset = offset;
                 mapItems.Add(new(type, MapTypeName(type), count, offset));
             }
+            if (!seenTypes.Contains(0x1000))
+                return Invalid("DEX map list does not describe itself");
         }
 
         uint dataSize = U32(data, 0x68), dataOffset = U32(data, 0x6c);

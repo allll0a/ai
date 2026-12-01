@@ -245,4 +245,31 @@ public class ResourceConfigurationSelectorTests
         Assert.Equal("car-round-vector", result.Selected!.Value);
     }
 
+    [Fact]
+    public void MatchesWideColorGamutAndHdrQualifiers()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("widecg, highdr", "wide-hdr"),
+             Candidate("nowidecg, lowdr", "standard-sdr"),
+             Candidate("widecg, lowdr", "wide-sdr"),
+             Candidate("default", "base")],
+            new ResourceConfigurationRequest(WideColorGamut: true, HighDynamicRange: true));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("wide-hdr", result.Selected!.Value);
+        Assert.Equal(2, result.MatchingCandidates.Count);
+    }
+
+    [Fact]
+    public void DoesNotLetColorModeOverrideHigherPriorityRoundQualifier()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("round, nowidecg, lowdr", "round-sdr"),
+             Candidate("notround, widecg, highdr", "square-hdr")],
+            new ResourceConfigurationRequest(RoundScreen: true, WideColorGamut: true, HighDynamicRange: true));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("round-sdr", result.Selected!.Value);
+    }
+
 }

@@ -167,6 +167,23 @@ public static class DexCodeItemInspector
                 case 0x2a:
                     width = 3; mnemonic = "goto/32";
                     operands = unchecked((int)((uint)Need(words, pc, 1) | ((uint)Need(words, pc, 2) << 16))).ToString(); break;
+                case 0x26: case 0x2b: case 0x2c:
+                {
+                    width = 3;
+                    mnemonic = op == 0x26 ? "fill-array-data" : op == 0x2b ? "packed-switch" : "sparse-switch";
+                    int relativeOffset = ReadInt32(words, pc + 1);
+                    long targetAddress = (long)pc + relativeOffset;
+                    ushort expectedPayload = op == 0x26 ? (ushort)0x0300 : op == 0x2b ? (ushort)0x0100 : (ushort)0x0200;
+                    if (targetAddress < 0 || targetAddress >= words.Length || (targetAddress & 1) != 0 ||
+                        words[(int)targetAddress] != expectedPayload)
+                    {
+                        complete = false;
+                        note = $"Invalid {mnemonic} payload target {targetAddress} from code-unit address 0x{pc:x}";
+                        return result;
+                    }
+                    operands = $"v{a}, payload@0x{targetAddress:x} (offset={relativeOffset})";
+                    break;
+                }
                 case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
                     width = 2; mnemonic = "if-test";
                     operands = $"v{b}, v{c}, {unchecked((short)Need(words, pc, 1))}"; break;

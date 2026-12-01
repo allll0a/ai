@@ -26,7 +26,10 @@ internal object ApkArchiveInventory {
                     dexName.matches(name) -> dex += name
                     name.startsWith("lib/") && name.endsWith(".so") -> {
                         native += name
-                        name.removePrefix("lib/").substringBefore('/').takeIf { it.isNotBlank() }?.let(abis::add)
+                        val segments = name.removePrefix("lib/").split('/')
+                        if (segments.size >= 2) {
+                            segments.first().takeIf { it.isNotBlank() }?.let(abis::add)
+                        }
                     }
                     name.startsWith("res/") -> resources++
                 }

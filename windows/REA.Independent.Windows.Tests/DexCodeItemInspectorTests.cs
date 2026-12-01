@@ -102,6 +102,40 @@ public sealed class DexCodeItemInspectorTests
     }
 
     [Fact]
+    public void DecodesPackedSwitchInstructionAndResolvesPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x002b, 4, 0, 0x0000, 0x0100, 1, 5, 0, 2, 0), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("packed-switch", report.Instructions[0].Mnemonic);
+        Assert.Contains("payload@0x4", report.Instructions[0].Operands);
+        Assert.Equal("packed-switch-payload", report.Instructions[^1].Mnemonic);
+    }
+
+    [Fact]
+    public void DecodesFillArrayDataInstructionAndResolvesPayload()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x0026, 4, 0, 0x0000, 0x0300, 1, 1, 0, 0x0011), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("fill-array-data", report.Instructions[0].Mnemonic);
+        Assert.Contains("payload@0x4", report.Instructions[0].Operands);
+        Assert.Equal("fill-array-data-payload", report.Instructions[^1].Mnemonic);
+    }
+
+    [Fact]
+    public void RejectsSwitchInstructionPointingAtWrongPayloadKind()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x002c, 4, 0, 0x0000, 0x0100, 0, 0, 0), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Contains("Invalid sparse-switch payload target", report.Note);
+    }
+
+    [Fact]
     public void StopsSafelyAtTruncatedSwitchPayload()
     {
         var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0100, 2, 5, 0), 112);

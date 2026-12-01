@@ -13,7 +13,8 @@ public sealed record ResourceConfigurationRequest(
     int? SdkVersion = null,
     int? SmallestWidthDp = null,
     int? ScreenWidthDp = null,
-    int? ScreenHeightDp = null);
+    int? ScreenHeightDp = null,
+    int? DensityDpi = null);
 
 public sealed record ResourceConfigurationSelection(
     ResourceValueInfo? Selected,
@@ -86,9 +87,8 @@ public static class ResourceConfigurationSelector
         if (matches.Count == 0)
             return new(null, [], "No candidate matches the requested supported configuration.");
 
-        // Android evaluates smallest-width before the current available width/height.
-        // When both w/h are specified, that pair is strongly preferred over a single
-        // dimension; within a dimension group, choose the closest non-exceeding match.
+        // Android evaluates smallest-width before current width/height, then applies
+        // density matching to the remaining compatible candidates.
         var ordered = matches
             .OrderByDescending(x => requestedLocale is not null && x.Config.Locale is not null)
             .ThenByDescending(x => x.Config.SmallestWidthDp ?? 0)
@@ -100,17 +100,35 @@ public static class ResourceConfigurationSelector
             .ThenByDescending(x => request.NightMode.HasValue && x.Config.NightMode.HasValue)
             .ThenByDescending(x => x.Config.SdkVersion ?? 0)
             .ToArray();
-        return new(ordered[0].Value, ordered.Select(x => x.Value).ToArray(), null);
+
+        var densityPool = ordered.Where(x => x.Config.DensityKind == DensityKind.Any).ToArray();
+        if (densityPool.Length > 0)
+            return new(densityPool[0].Value, ordered.Select(x => x.Value).ToArray(), null);
+
+        int requestedDensity = request.DensityDpi is > 0 ? request.DensityDpi.Value : 160;
+        var scalable = ordered.Where(x => x.Config.DensityKind == DensityKind.Numeric).ToArray();
+        if (scalable.Length > 0)
+        {
+            var best = scalable[0];
+            foreach (var candidate in scalable.Skip(1))
+                if (IsBetterDensity(candidate.Config.DensityDpi!.Value, best.Config.DensityDpi!.Value, requestedDensity))
+                    best = candidate;
+            return new(best.Value, ordered.Select(x => x.Value).ToArray(), null);
+        }
+
+        var noDensity = ordered.FirstOrDefault(x => x.Config.DensityKind == DensityKind.NoDensity);
+        return new((noDensity ?? ordered[0]).Value, ordered.Select(x => x.Value).ToArray(), null);
     }
 
     private static ParsedConfiguration Parse(string configuration)
     {
         if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
-            return new(null, null, null, null, null, null, null, []);
+            return new(null, null, null, null, null, null, null, DensityKind.Default, null, []);
         var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? locale = null, orientation = null;
         bool? night = null;
-        int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null;
+        int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null, densityDpi = null;
+        DensityKind densityKind = DensityKind.Default;
         var unsupported = new List<string>();
         foreach (var token in tokens)
         {
@@ -132,11 +150,23 @@ public static class ResourceConfigurationSelector
             else if (token.StartsWith("h", StringComparison.Ordinal) && token.EndsWith("dp", StringComparison.Ordinal) &&
                      int.TryParse(token.AsSpan(1, token.Length - 3), NumberStyles.None, CultureInfo.InvariantCulture, out int height))
                 screenHeight = height;
+            else if (token == "anydpi") densityKind = DensityKind.Any;
+            else if (token == "nodpi") densityKind = DensityKind.NoDensity;
+            else if (token.StartsWith("density=", StringComparison.Ordinal))
+            {
+                var densityText = token[8..].EndsWith("dpi", StringComparison.Ordinal)
+                    ? token[8..^3] : token[8..];
+                if (int.TryParse(densityText, NumberStyles.None, CultureInfo.InvariantCulture, out int parsedDensity) && parsedDensity > 0)
+                {
+                    densityDpi = parsedDensity;
+                    densityKind = DensityKind.Numeric;
+                }
+                else unsupported.Add(token);
+            }
             else if (token == "qualified") { /* Empty known configuration payload: treat as default. */ }
             else if (IsLocale(token)) locale = token;
             else if (token.StartsWith("mcc=", StringComparison.Ordinal) ||
                      token.StartsWith("mnc=", StringComparison.Ordinal) ||
-                     token.StartsWith("density=", StringComparison.Ordinal) ||
                      token.StartsWith("screen=", StringComparison.Ordinal) ||
                      token.StartsWith("script=", StringComparison.Ordinal) ||
                      token.StartsWith("variant=", StringComparison.Ordinal) ||
@@ -147,7 +177,20 @@ public static class ResourceConfigurationSelector
             else
                 unsupported.Add(token);
         }
-        return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, unsupported);
+        return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight, densityKind, densityDpi, unsupported);
+    }
+
+    private static bool IsBetterDensity(int candidate, int current, int requested)
+    {
+        if (candidate == current) return false;
+        int high = Math.Max(candidate, current);
+        int low = Math.Min(candidate, current);
+        bool candidateIsHigh = candidate > current;
+        if (requested >= high) return candidateIsHigh;
+        if (low >= requested) return !candidateIsHigh;
+        // AOSP's density comparator biases toward down-scaling over up-scaling.
+        return ((2L * low) - requested) * high <= (long)requested * requested
+            ? candidateIsHigh : !candidateIsHigh;
     }
 
     private static bool IsLocale(string token)
@@ -180,7 +223,9 @@ public static class ResourceConfigurationSelector
             _ => null
         };
 
+    private enum DensityKind { Default, Numeric, Any, NoDensity }
+
     private sealed record ParsedConfiguration(string? Locale, string? Orientation, bool? NightMode,
         int? SdkVersion, int? SmallestWidthDp, int? ScreenWidthDp, int? ScreenHeightDp,
-        IReadOnlyList<string> Unsupported);
+        DensityKind DensityKind, int? DensityDpi, IReadOnlyList<string> Unsupported);
 }

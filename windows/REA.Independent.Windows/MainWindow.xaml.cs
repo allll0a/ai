@@ -241,7 +241,17 @@ public partial class MainWindow : Window
                 lines.Add($"    {item.DeclaringType}->{item.Name}({string.Join(", ", item.Parameters)}): {item.ReturnType}");
             lines.Add($"  Defined methods ({identifiers.DefinedMethods.Count}):");
             foreach (var item in identifiers.DefinedMethods.Take(100))
+            {
                 lines.Add($"    {(item.IsDirect ? "direct" : "virtual")} {item.DeclaringType}->{item.Name}({string.Join(", ", item.Parameters)}): {item.ReturnType} [access=0x{item.AccessFlags:x}, code_off=0x{item.CodeOffset:x}]");
+                if (item.CodeItem is { } code)
+                {
+                    lines.Add($"      Code item: registers={code.RegistersSize}, ins={code.InsSize}, outs={code.OutsSize}, tries={code.TriesSize}, instructions={code.InstructionCount}, debug_info_off=0x{code.DebugInfoOffset:x}");
+                    foreach (var instruction in code.Instructions.Take(40))
+                        lines.Add($"        +0x{instruction.Address:x4}: {instruction.Mnemonic} {instruction.Operands}".TrimEnd());
+                    if (!code.DisassemblyComplete && code.Note is not null)
+                        lines.Add("        " + code.Note);
+                }
+            }
             if (identifiers.DefinedMethods.Count > 100)
                 lines.Add($"    … {identifiers.DefinedMethods.Count - 100} more defined methods");
         }

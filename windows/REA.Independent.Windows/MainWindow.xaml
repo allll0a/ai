@@ -1,0 +1,32 @@
+<Window x:Class="REA.Independent.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="REA Independent" Height="760" Width="1080"
+        MinHeight="560" MinWidth="760" Background="#F4F6FA">
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="REA Independent" FontSize="30" FontWeight="SemiBold" Foreground="#111827"/>
+            <TextBlock Text="Windows APK inspection · local-first analysis" FontSize="14" Foreground="#64748B" Margin="0,5,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="18" Margin="0,22,0,16" BorderBrush="#E2E8F0" BorderThickness="1">
+            <DockPanel LastChildFill="True">
+                <Button Content="Choose APK…" Click="ChooseApk_Click" Padding="20,10" FontWeight="SemiBold"
+                        Background="#2563EB" Foreground="White" BorderThickness="0" DockPanel.Dock="Left"/>
+                <TextBlock x:Name="SelectedFileText" Text="Select an APK file to inspect its archive, DEX files and native ELF headers."
+                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0,0,0" Foreground="#475569"/>
+            </DockPanel>
+        </Border>
+        <TextBox Grid.Row="2" x:Name="ReportText" IsReadOnly="True" AcceptsReturn="True"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 FontFamily="Consolas" FontSize="13" Padding="18" Background="White"
+                 BorderBrush="#E2E8F0" BorderThickness="1" TextWrapping="NoWrap"/>
+        <TextBlock Grid.Row="3" Text="Analysis runs on this computer. No APK data is uploaded."
+                   Foreground="#64748B" FontSize="12" Margin="2,12,0,0"/>
+    </Grid>
+</Window>

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 
 namespace REA.Independent.Windows;
 
@@ -207,7 +206,7 @@ public static class DexIdentifierInspector
 
     private static T At<T>(IReadOnlyList<T> values, uint index, string label)
     {
-        if (index >= values.Count) throw new InvalidDataException(label + " index is out of range");
+        if (index >= (uint)values.Count) throw new InvalidDataException(label + " index is out of range");
         return values[checked((int)index)];
     }
 

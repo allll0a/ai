@@ -250,6 +250,16 @@ public partial class MainWindow : Window
                         lines.Add($"        +0x{instruction.Address:x4}: {instruction.Mnemonic} {instruction.Operands}".TrimEnd());
                     if (!code.DisassemblyComplete && code.Note is not null)
                         lines.Add("        " + code.Note);
+                    if (item.DebugInfo is { } debug)
+                    {
+                        lines.Add($"      Debug info: line_start={debug.LineStart}, parameters={debug.ParameterNames.Count}, events={debug.Events.Count}, complete={debug.Complete}");
+                        foreach (var parameter in debug.ParameterNames.Select((name, index) => (name, index)))
+                            lines.Add($"        parameter[{parameter.index}]: {parameter.name ?? "(null)"}");
+                        foreach (var entry in debug.Events.Take(40))
+                            lines.Add($"        dbg +0x{entry.Address:x4} line {entry.Line}: {entry.Description}");
+                        if (debug.Events.Count > 40) lines.Add($"        … {debug.Events.Count - 40} more debug events");
+                        if (debug.Warning is not null) lines.Add("        Debug warning: " + debug.Warning);
+                    }
                 }
             }
             if (identifiers.DefinedMethods.Count > 100)

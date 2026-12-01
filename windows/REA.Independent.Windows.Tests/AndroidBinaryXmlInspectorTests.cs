@@ -68,6 +68,9 @@ public class AndroidBinaryXmlInspectorTests
             writer.Write((ushort)0); writer.Write(0u);
             WriteAttribute(writer, 1, 2);
             WriteAttribute(writer, 3, 4);
+            writer.Write((ushort)0x0103); writer.Write((ushort)16); writer.Write(24u);
+            writer.Write(2u); writer.Write(0xffffffffu);
+            writer.Write(0u); writer.Write(0u);
             long end = output.Position;
             output.Position = 4; writer.Write((uint)end);
         }

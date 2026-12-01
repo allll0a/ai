@@ -94,6 +94,27 @@ public sealed class DexHeaderInspectorTests
         Assert.Equal("Invalid DEX map item", report.Warning);
     }
 
+    [Fact]
+    public void RejectsMapListEntryThatPointsElsewhere()
+    {
+        var bytes = new byte[128];
+        "dex\\n035\\0"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x20), 128);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x24), 112);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x28), 0x12345678);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x34), 112);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x68), 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x6c), 112);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(112), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(116), 0x1000);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(120), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(124), 116);
+
+        var report = DexHeaderInspector.Inspect(bytes);
+
+        Assert.Equal("Invalid DEX map item", report.Warning);
+    }
+
     private static byte[] CreateDex()
     {
         var bytes = new byte[112];

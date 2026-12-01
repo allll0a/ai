@@ -133,7 +133,7 @@ public static class AndroidResourceTableInspector
             if (entrySize < 8 || absolute + entrySize > (ulong)chunk.Length)
                 throw new InvalidDataException("Invalid resource entry header");
             if ((entryFlags & 1) != 0) continue; // Complex map entries are intentionally not flattened.
-            if (absolute + entrySize + 8 > (ulong)chunk.Length) throw new InvalidDataException("Missing resource value");
+            if (absolute + entrySize + 8UL > (ulong)chunk.Length) throw new InvalidDataException("Missing resource value");
             int vp = checked(ep + entrySize);
             ushort valueSize = U16(chunk, vp);
             if (valueSize < 8 || (ulong)vp + valueSize > (ulong)chunk.Length)

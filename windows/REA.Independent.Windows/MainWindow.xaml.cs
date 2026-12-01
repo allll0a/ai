@@ -133,7 +133,7 @@ public partial class MainWindow : Window
                 output.AppendLine($"    Resource entries decoded: {package.Values.Count}");
                 foreach (var resource in package.Values.Take(100))
                 {
-                    output.AppendLine($"      0x{resource.ResourceId:x8} {resource.TypeName}/{resource.Name} = {resource.Value}");
+                    output.AppendLine($"      0x{resource.ResourceId:x8} {resource.TypeName}/{resource.Name} [{resource.Configuration}] = {resource.Value}");
                     if (resource.IsComplex)
                     {
                         output.AppendLine($"        parent: 0x{resource.ParentResourceId.GetValueOrDefault():x8}");

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.IO;
 
 namespace REA.Independent.Windows;
 

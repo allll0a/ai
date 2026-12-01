@@ -28,6 +28,17 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
+    public void PrefersExactLocaleRegionOverLanguageOnlyFallback()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("en", "language-only"), Candidate("en-rUS", "region-exact"), Candidate("default", "base")],
+            new ResourceConfigurationRequest(Locale: "en-US"));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("region-exact", result.Selected!.Value);
+    }
+
+    [Fact]
     public void UsesHighestCompatibleSdkAndRejectsFutureSdk()
     {
         var candidates = new[]

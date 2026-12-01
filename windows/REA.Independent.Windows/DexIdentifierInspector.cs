@@ -32,7 +32,7 @@ public static class DexIdentifierInspector
             var methods = ReadMethods(data, strings, types, protos);
             var classDataOffsets = ReadClassDataOffsets(data);
             var classes = ReadClasses(data, strings, types, classDataOffsets);
-            var definedMethods = ReadDefinedMethods(data, methods, classes, classDataOffsets, image.ToArray());
+            var definedMethods = ReadDefinedMethods(data, methods, classes, classDataOffsets, strings, types, image.ToArray());
             return new(strings, types, fields, methods, classes, definedMethods, null);
         }
         catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
@@ -166,7 +166,7 @@ public static class DexIdentifierInspector
             SkipEncodedFields(data, ref cursor, staticFields);
             SkipEncodedFields(data, ref cursor, instanceFields);
             ReadEncodedMethods(data, ref cursor, directMethods, true, classes[classIndex].Type, methodIds, strings, types, imageBytes, result);
-            ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, strings, types, result);
+            ReadEncodedMethods(data, ref cursor, virtualMethods, false, classes[classIndex].Type, methodIds, strings, types, imageBytes, result);
         }
         return result;
     }

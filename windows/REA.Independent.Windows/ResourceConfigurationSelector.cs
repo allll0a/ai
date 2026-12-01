@@ -19,7 +19,9 @@ public sealed record ResourceConfigurationRequest(
     string? ScreenSize = null,
     bool? LongScreen = null,
     string? UiMode = null,
-    bool? RoundScreen = null);
+    bool? RoundScreen = null,
+    bool? WideColorGamut = null,
+    bool? HighDynamicRange = null);
 
 public sealed record ResourceConfigurationSelection(
     ResourceValueInfo? Selected,
@@ -83,6 +85,12 @@ public static class ResourceConfigurationSelector
             if (config.RoundScreen.HasValue &&
                 (!request.RoundScreen.HasValue || config.RoundScreen.Value != request.RoundScreen.Value))
                 continue;
+            if (config.WideColorGamut.HasValue &&
+                (!request.WideColorGamut.HasValue || config.WideColorGamut.Value != request.WideColorGamut.Value))
+                continue;
+            if (config.HighDynamicRange.HasValue &&
+                (!request.HighDynamicRange.HasValue || config.HighDynamicRange.Value != request.HighDynamicRange.Value))
+                continue;
             if (config.Orientation is not null &&
                 !string.Equals(config.Orientation, requestedOrientation, StringComparison.Ordinal))
                 continue;
@@ -124,6 +132,8 @@ public static class ResourceConfigurationSelector
             .ThenByDescending(x => ScreenSizeRank(x.Config.ScreenSize))
             .ThenByDescending(x => x.Config.LongScreen.HasValue)
             .ThenByDescending(x => request.RoundScreen.HasValue && x.Config.RoundScreen.HasValue)
+            .ThenByDescending(x => request.WideColorGamut.HasValue && x.Config.WideColorGamut.HasValue)
+            .ThenByDescending(x => request.HighDynamicRange.HasValue && x.Config.HighDynamicRange.HasValue)
             .ThenByDescending(x => requestedOrientation is not null && x.Config.Orientation is not null)
             .ThenByDescending(x => requestedUiMode is not null && x.Config.UiMode is not null)
             .ThenByDescending(x => request.NightMode.HasValue && x.Config.NightMode.HasValue)
@@ -164,10 +174,10 @@ public static class ResourceConfigurationSelector
     private static ParsedConfiguration Parse(string configuration)
     {
         if (string.IsNullOrWhiteSpace(configuration) || configuration == "default")
-            return new(null, null, null, null, null, null, null, DensityKind.Default, null, null, null, null, null, null, []);
+            return new(null, null, null, null, null, null, null, DensityKind.Default, null, null, null, null, null, null, null, null, []);
         var tokens = configuration.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? locale = null, orientation = null, layoutDirection = null, screenSize = null;
-        bool? longScreen = null, roundScreen = null;
+        bool? longScreen = null, roundScreen = null, wideColorGamut = null, highDynamicRange = null;
         string? uiMode = null;
         bool? night = null;
         int? sdk = null, smallestWidth = null, screenWidth = null, screenHeight = null, densityDpi = null;
@@ -182,6 +192,10 @@ public static class ResourceConfigurationSelector
             else if (token == "notlong") longScreen = false;
             else if (token == "round") roundScreen = true;
             else if (token == "notround") roundScreen = false;
+            else if (token == "widecg") wideColorGamut = true;
+            else if (token == "nowidecg") wideColorGamut = false;
+            else if (token == "highdr") highDynamicRange = true;
+            else if (token == "lowdr") highDynamicRange = false;
             else if (token is "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset") uiMode = token;
             else if (token == "night") night = true;
             else if (token == "notnight") night = false;
@@ -220,13 +234,14 @@ public static class ResourceConfigurationSelector
                      token.StartsWith("screen=", StringComparison.Ordinal) ||
                      token.StartsWith("script=", StringComparison.Ordinal) ||
                      token.StartsWith("variant=", StringComparison.Ordinal) ||
-                     token is "widecg" or "nowidecg" or "highdr" or "lowdr" or "qualified")
+                     token is "qualified")
                 unsupported.Add(token);
             else
                 unsupported.Add(token);
         }
         return new(locale, orientation, night, sdk, smallestWidth, screenWidth, screenHeight,
-            densityKind, densityDpi, layoutDirection, screenSize, longScreen, uiMode, roundScreen, unsupported);
+            densityKind, densityDpi, layoutDirection, screenSize, longScreen, uiMode, roundScreen,
+            wideColorGamut, highDynamicRange, unsupported);
     }
 
     private static int ScreenSizeRank(string? size) => size switch
@@ -245,6 +260,8 @@ public static class ResourceConfigurationSelector
         left.LongScreen == right.LongScreen &&
         string.Equals(left.UiMode, right.UiMode, StringComparison.Ordinal) &&
         left.RoundScreen == right.RoundScreen &&
+        left.WideColorGamut == right.WideColorGamut &&
+        left.HighDynamicRange == right.HighDynamicRange &&
         left.NightMode == right.NightMode &&
         left.SdkVersion == right.SdkVersion &&
         left.SmallestWidthDp == right.SmallestWidthDp &&

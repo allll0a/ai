@@ -201,7 +201,7 @@ public static class DexIdentifierInspector
             var method = methodIds[checked((int)methodIndex)];
             if (!string.Equals(method.DeclaringType, declaringType, StringComparison.Ordinal))
                 throw new InvalidDataException("encoded method declaring class does not match class_data");
-            DexCodeItemInfo? codeItem = codeOffset == 0 ? null : DexCodeItemInspector.Inspect(data, codeOffset);
+            DexCodeItemInfo? codeItem = codeOffset == 0 ? null : DexCodeItemInspector.InspectBuffer(data, codeOffset);
             if (codeItem?.Warning is not null)
                 throw new InvalidDataException($"Invalid code_item for {declaringType}->{method.Name}: {codeItem.Warning}");
             output.Add(new(declaringType, method.Name, method.ReturnType, method.Parameters, access, codeOffset, direct, codeItem));

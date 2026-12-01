@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         var abis = new SortedSet<string>(StringComparer.Ordinal);
         var resourceCount = 0;
         AndroidManifestReport? manifestReport = null;
+        AndroidResourceTableReport? resourceReport = null;
         using (var archive = ZipFile.OpenRead(path))
         {
             foreach (var entry in archive.Entries)
@@ -58,6 +59,14 @@ public partial class MainWindow : Window
                     native.Add((name, ReadElfDetails(entry)));
                 }
                 else if (name.StartsWith("res/", StringComparison.Ordinal)) resourceCount++;
+            }
+            var resourcesEntry = archive.GetEntry("resources.arsc");
+            if (resourcesEntry is not null && resourcesEntry.Length <= 64 * 1024 * 1024)
+            {
+                using var resourcesStream = resourcesEntry.Open();
+                using var resourcesBuffer = new MemoryStream();
+                resourcesStream.CopyTo(resourcesBuffer);
+                resourceReport = AndroidResourceTableInspector.Inspect(resourcesBuffer.ToArray());
             }
             var manifestEntry = archive.GetEntry("AndroidManifest.xml");
             if (manifestEntry is not null && manifestEntry.Length <= 16 * 1024 * 1024)
@@ -95,6 +104,29 @@ public partial class MainWindow : Window
         if (native.Count == 0) output.AppendLine("  (none found)");
         output.AppendLine();
         output.AppendLine($"Resource entries: {resourceCount}");
+        output.AppendLine();
+        output.AppendLine("ANDROID RESOURCE TABLE");
+        output.AppendLine(new string('-', 72));
+        if (resourceReport is null)
+            output.AppendLine("resources.arsc is missing or exceeds the 64 MiB inspection limit.");
+        else if (resourceReport.Warning is not null)
+            output.AppendLine("Resource table warning: " + resourceReport.Warning);
+        else
+        {
+            output.AppendLine($"Chunks: {resourceReport.ChunkCount}");
+            output.AppendLine($"Global strings: {resourceReport.GlobalStrings.Count}");
+            foreach (var value in resourceReport.GlobalStrings.Take(40))
+                output.AppendLine("  " + value);
+            if (resourceReport.GlobalStrings.Count > 40)
+                output.AppendLine($"  … {resourceReport.GlobalStrings.Count - 40} more strings");
+            output.AppendLine($"Packages: {resourceReport.Packages.Count}");
+            foreach (var package in resourceReport.Packages)
+            {
+                output.AppendLine($"  {package.Name} (0x{package.Id:x2})");
+                output.AppendLine($"    Types ({package.TypeNames.Count}): {string.Join(", ", package.TypeNames.Take(60))}");
+                output.AppendLine($"    Keys ({package.KeyNames.Count}): {string.Join(", ", package.KeyNames.Take(60))}");
+            }
+        }
         output.AppendLine();
         output.AppendLine("ANDROID MANIFEST");
         output.AppendLine(new string('-', 72));

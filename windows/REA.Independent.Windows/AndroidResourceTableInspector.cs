@@ -91,14 +91,14 @@ public static class AndroidResourceTableInspector
         if (headerSize < 24) throw new InvalidDataException("Truncated resource type header");
         byte typeId = chunk[8], flags = chunk[9];
         uint entryCount = U32(chunk, 12), entriesStart = U32(chunk, 16);
-        if (entryCount > 200_000 || entriesStart > chunk.Length || headerSize > chunk.Length)
+        if (entryCount > 200_000 || entriesStart > (ulong)chunk.Length || headerSize > (ulong)chunk.Length)
             throw new InvalidDataException("Invalid resource type offsets");
         if (typeId == 0 || typeId + typeIdOffset > 255) throw new InvalidDataException("Invalid resource type id");
         string typeName = typeId - 1 < typeNames.Count ? typeNames[typeId - 1] : $"type_{typeId}";
         var entries = new List<(uint Index, uint Offset)>();
         if ((flags & SparseFlag) != 0)
         {
-            if (headerSize + entryCount * 4UL > chunk.Length) throw new InvalidDataException("Sparse entry index array is truncated");
+            if (headerSize + entryCount * 4UL > (ulong)chunk.Length) throw new InvalidDataException("Sparse entry index array is truncated");
             for (uint i = 0; i < entryCount; i++)
             {
                 int p = checked((int)headerSize + (int)i * 4);
@@ -107,7 +107,7 @@ public static class AndroidResourceTableInspector
         }
         else if ((flags & Offset16Flag) != 0)
         {
-            if (headerSize + entryCount * 2UL > chunk.Length) throw new InvalidDataException("16-bit entry offsets are truncated");
+            if (headerSize + entryCount * 2UL > (ulong)chunk.Length) throw new InvalidDataException("16-bit entry offsets are truncated");
             for (uint i = 0; i < entryCount; i++)
             {
                 ushort off = U16(chunk, checked((int)headerSize + (int)i * 2));
@@ -116,7 +116,7 @@ public static class AndroidResourceTableInspector
         }
         else
         {
-            if (headerSize + entryCount * 4UL > chunk.Length) throw new InvalidDataException("Entry offsets are truncated");
+            if (headerSize + entryCount * 4UL > (ulong)chunk.Length) throw new InvalidDataException("Entry offsets are truncated");
             for (uint i = 0; i < entryCount; i++)
             {
                 uint off = U32(chunk, checked((int)headerSize + (int)i * 4));
@@ -177,7 +177,7 @@ public static class AndroidResourceTableInspector
     {
         if (headerSize < 28 || chunk.Length < 28) throw new InvalidDataException("Truncated string pool header");
         uint count = U32(chunk, 8), flags = U32(chunk, 16), stringsStart = U32(chunk, 20);
-        if (count > 200_000 || stringsStart > chunk.Length || 28UL + count * 4UL > (ulong)chunk.Length ||
+        if (count > 200_000 || stringsStart > (ulong)chunk.Length || 28UL + count * 4UL > (ulong)chunk.Length ||
             stringsStart < headerSize + count * 4UL) throw new InvalidDataException("Invalid string pool offsets");
         bool utf8 = (flags & 0x100) != 0;
         var result = new string[(int)count];
@@ -191,13 +191,13 @@ public static class AndroidResourceTableInspector
             {
                 _ = ReadLength8(chunk, ref p);
                 int bytes = ReadLength8(chunk, ref p);
-                if (p > chunk.Length - bytes) throw new InvalidDataException("Invalid UTF-8 string length");
+                if (p > (ulong)chunk.Length - bytes) throw new InvalidDataException("Invalid UTF-8 string length");
                 result[i] = Encoding.UTF8.GetString(chunk.Slice(p, bytes));
             }
             else
             {
                 int chars = ReadLength16(chunk, ref p);
-                if ((long)p + chars * 2L > chunk.Length) throw new InvalidDataException("Invalid UTF-16 string length");
+                if ((long)p + chars * 2L > (ulong)chunk.Length) throw new InvalidDataException("Invalid UTF-16 string length");
                 result[i] = Encoding.Unicode.GetString(chunk.Slice(p, chars * 2));
             }
         }

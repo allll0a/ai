@@ -88,13 +88,15 @@ public sealed class DexCodeItemInspectorTests
     public void DecodesUnaryConversionAndComparisonInstructions()
     {
         var report = DexCodeItemInspector.Inspect(
-            CreateCodeItem(0x217b, 0x032d, 0x0504), 112);
+            CreateCodeItem(0x217b, 0x032d, 0x0504, 0x2181), 112);
 
         Assert.True(report.DisassemblyComplete);
         Assert.Equal("neg-int", report.Instructions[0].Mnemonic);
         Assert.Equal("v1, v2", report.Instructions[0].Operands);
         Assert.Equal("cmpl-float", report.Instructions[1].Mnemonic);
         Assert.Equal("v3, v4, v5", report.Instructions[1].Operands);
+        Assert.Equal("int-to-long", report.Instructions[2].Mnemonic);
+        Assert.Equal("v1, v2", report.Instructions[2].Operands);
     }
 
     [Fact]

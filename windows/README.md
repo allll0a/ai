@@ -24,7 +24,7 @@ The Windows CI workflow runs the unit tests, builds the app, publishes a self-co
 - Select a local APK with a native Windows file picker.
 - Calculate APK SHA-256.
 - Inventory DEX entries, native library paths, ABI directories and resource entries.
-- Inspect ELF identification, 32/64-bit class, byte order and machine architecture (ARM, AArch64, x86, x86-64, RISC-V and additional machine IDs).
+- Inspect ELF identification, 32/64-bit class, byte order and machine architecture; parse section headers, section names, symbol tables and dynamic symbol names with bounds validation.
 
 ## Scope
 

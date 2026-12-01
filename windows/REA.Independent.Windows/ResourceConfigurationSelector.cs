@@ -206,7 +206,7 @@ public static class ResourceConfigurationSelector
             else if (token is "desk" or "car" or "television" or "appliance" or "watch" or "vrheadset") uiMode = token;
             else if (token == "night") night = true;
             else if (token == "notnight") night = false;
-            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;\n            else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;\n            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;
+            else if (token.StartsWith("mcc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mcc)) mobileCountryCode = mcc;
             else if (token.StartsWith("mnc=", StringComparison.Ordinal) && int.TryParse(token.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int mnc)) mobileNetworkCode = mnc;
             else if (token.StartsWith("sdk=", StringComparison.Ordinal))
             {

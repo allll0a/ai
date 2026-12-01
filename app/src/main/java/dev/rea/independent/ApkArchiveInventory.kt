@@ -6,6 +6,7 @@ import java.util.zip.ZipFile
 internal data class ArchiveInventory(
     val dexFiles: List<String>,
     val nativeLibraries: List<String>,
+    val nativeAbis: List<String>,
     val resourceFileCount: Int
 )
 
@@ -15,6 +16,7 @@ internal object ApkArchiveInventory {
     fun inspect(apk: File): ArchiveInventory {
         val dex = mutableListOf<String>()
         val native = mutableListOf<String>()
+        val abis = mutableSetOf<String>()
         var resources = 0
         ZipFile(apk).use { zip ->
             val entries = zip.entries()
@@ -22,11 +24,14 @@ internal object ApkArchiveInventory {
                 val name = entries.nextElement().name
                 when {
                     dexName.matches(name) -> dex += name
-                    name.startsWith("lib/") && name.endsWith(".so") -> native += name
+                    name.startsWith("lib/") && name.endsWith(".so") -> {
+                        native += name
+                        name.removePrefix("lib/").substringBefore('/').takeIf { it.isNotBlank() }?.let(abis::add)
+                    }
                     name.startsWith("res/") -> resources++
                 }
             }
         }
-        return ArchiveInventory(dex.sorted(), native.sorted(), resources)
+        return ArchiveInventory(dex.sorted(), native.sorted(), abis.sorted(), resources)
     }
 }

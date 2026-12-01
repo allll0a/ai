@@ -106,6 +106,62 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
+    public void PrefersAnyDpiOverScalableDensityBuckets()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("density=480dpi", "xxxhdpi"), Candidate("anydpi", "vector")],
+            new ResourceConfigurationRequest(DensityDpi: 480));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("vector", result.Selected!.Value);
+    }
+
+    [Fact]
+    public void UsesAndroidDensityScalingBiasForNearbyBuckets()
+    {
+        var candidates = new[]
+        {
+            Candidate("density=240dpi", "hdpi"),
+            Candidate("density=480dpi", "xxhdpi")
+        };
+
+        var upscaleFavored = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(DensityDpi: 280));
+        var downscaleFavored = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(DensityDpi: 320));
+
+        Assert.Equal("hdpi", upscaleFavored.Selected!.Value);
+        Assert.Equal("xxhdpi", downscaleFavored.Selected!.Value);
+    }
+
+    [Fact]
+    public void TreatsUnqualifiedDensityAsMdpIAndNodpiAsFallback()
+    {
+        var candidates = new[]
+        {
+            Candidate("default", "unqualified"),
+            Candidate("nodpi", "not-scaled"),
+            Candidate("density=240dpi", "hdpi")
+        };
+
+        var result = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(DensityDpi: 240));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("hdpi", result.Selected!.Value);
+    }
+
+    [Fact]
+    public void SelectsNodpiWhenNoScalableDensityCandidateExists()
+    {
+        var result = ResourceConfigurationSelector.SelectBest(
+            [Candidate("default", "base"), Candidate("nodpi", "raw")],
+            new ResourceConfigurationRequest(DensityDpi: 320));
+
+        Assert.Equal("raw", result.Selected!.Value);
+    }
+
+    [Fact]
     public void RequiresRequestedDpDimensionsForQualifiedCandidates()
     {
         var result = ResourceConfigurationSelector.SelectBest(

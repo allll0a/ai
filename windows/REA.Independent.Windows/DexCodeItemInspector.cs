@@ -96,6 +96,7 @@ public static class DexCodeItemInspector
     {
         var result = new List<DexInstructionInfo>();
         var branchTargets = new List<(uint Source, long Target, string Mnemonic)>();
+        var pendingSwitches = new List<(int Source, int Payload, bool Packed)>();
         int pc = 0;
         complete = true;
         note = null;
@@ -239,6 +240,8 @@ public static class DexCodeItemInspector
                         return result;
                     }
                     operands = $"v{a}, payload@0x{targetAddress:x} (offset={relativeOffset})";
+                    if (op is 0x2b or 0x2c)
+                        pendingSwitches.Add((pc, checked((int)targetAddress), op == 0x2b));
                     break;
                 }
                 case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
@@ -323,7 +326,7 @@ public static class DexCodeItemInspector
             result.Add(new((uint)pc, op, mnemonic, operands, width));
             pc += width;
         }
-        if (complete && branchTargets.Count > 0)
+        if (complete)
         {
             var instructionStarts = result
                 .Where(item => item.Mnemonic is not ("packed-switch-payload" or "sparse-switch-payload" or "fill-array-data-payload"))
@@ -336,6 +339,34 @@ public static class DexCodeItemInspector
                     complete = false;
                     note = $"Invalid {branch.Mnemonic} target 0x{branch.Target:x} from code-unit address 0x{branch.Source:x}; target must be an instruction boundary";
                     return result;
+                }
+            }
+
+            foreach (var pending in pendingSwitches)
+            {
+                int size = words[pending.Payload + 1];
+                int keysStart = pending.Payload + 2;
+                int targetsStart = pending.Packed ? pending.Payload + 4 : pending.Payload + 2 + size * 2;
+                int firstKey = pending.Packed ? ReadInt32(words, pending.Payload + 2) : 0;
+                var mappings = new List<string>(size);
+                for (int i = 0; i < size; i++)
+                {
+                    int key = pending.Packed ? checked(firstKey + i) : ReadInt32(words, keysStart + i * 2);
+                    int relativeTarget = ReadInt32(words, targetsStart + i * 2);
+                    long absoluteTarget = (long)pending.Source + relativeTarget;
+                    if (absoluteTarget < 0 || absoluteTarget >= words.Length || !instructionStarts.Contains(absoluteTarget))
+                    {
+                        complete = false;
+                        note = $"Invalid {(pending.Packed ? "packed" : "sparse")}-switch case target 0x{absoluteTarget:x} for key {key} from code-unit address 0x{pending.Source:x}; target must be an instruction boundary";
+                        return result;
+                    }
+                    mappings.Add($"{key}->0x{absoluteTarget:x}");
+                }
+                int payloadIndex = result.FindIndex(item => item.Address == pending.Payload);
+                if (payloadIndex >= 0)
+                {
+                    var payload = result[payloadIndex];
+                    result[payloadIndex] = payload with { Operands = payload.Operands + $", resolved_targets=[{string.Join(", ", mappings)}]" };
                 }
             }
         }

@@ -1,4 +1,5 @@
 using REA.Independent.Windows;
+using Xunit;
 
 namespace REA.Independent.Windows.Tests;
 

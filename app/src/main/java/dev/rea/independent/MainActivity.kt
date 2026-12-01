@@ -85,7 +85,7 @@ private fun ReaHome() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("APK inspection", style = MaterialTheme.typography.titleLarge)
-                    Text("Inspect package metadata, DEX files, native libraries, resources, permissions and SHA-256 locally.")
+                    Text("Inspect package metadata, DEX files, native libraries, resources, permissions, signing certificates and SHA-256 locally.")
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, enabled = !busy) {
                             Text("Choose APK")
@@ -107,7 +107,10 @@ private fun ReaHome() {
             item { ReportRow("DEX files", data.dexFiles.joinToString().ifBlank { "None found" }) }
             item { ReportRow("Native libraries", data.nativeLibraries.size.toString()) }
             item { ReportRow("Resource files", data.resourceFileCount.toString()) }
-            item { ReportRow("SHA-256", data.sha256) }
+            item { ReportRow("APK SHA-256", data.sha256) }
+            item { Text("Signing certificate SHA-256 (" + data.signingCertificateSha256.size + ")", style = MaterialTheme.typography.titleMedium) }
+            if (data.signingCertificateSha256.isEmpty()) item { Text("No signing certificate metadata returned by Android.") }
+            items(data.signingCertificateSha256) { fingerprint -> Text(fingerprint, style = MaterialTheme.typography.bodySmall) }
             item { Text("Native libraries", style = MaterialTheme.typography.titleMedium) }
             if (data.nativeLibraries.isEmpty()) item { Text("No native .so libraries found.") }
             items(data.nativeLibraries) { name -> Text("• " + name, style = MaterialTheme.typography.bodySmall) }

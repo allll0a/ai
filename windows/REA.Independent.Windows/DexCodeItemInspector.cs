@@ -13,9 +13,10 @@ public static class DexCodeItemInspector
 {
     private const uint MaximumInstructions = 2_000_000;
 
-    public static DexCodeItemInfo Inspect(ReadOnlyMemory<byte> image, uint codeOffset)
+    public static DexCodeItemInfo Inspect(ReadOnlyMemory<byte> image, uint codeOffset) => Inspect(image.Span, codeOffset);
+
+    public static DexCodeItemInfo Inspect(ReadOnlySpan<byte> data, uint codeOffset)
     {
-        var data = image.Span;
         try
         {
             if (codeOffset < 0x70 || (codeOffset & 3) != 0 || codeOffset > (uint)(data.Length - 16))
@@ -87,7 +88,9 @@ public static class DexCodeItemInspector
                     operands = $"v{a}"; break;
                 case 0x12:
                     width = 1; mnemonic = "const/4";
-                    operands = $"v{b}, {(sbyte)(word >> 12)}"; break;
+                    int literal4 = (word >> 12) & 0xf;
+                    if (literal4 >= 8) literal4 -= 16;
+                    operands = $"v{b}, {literal4}"; break;
                 case 0x13: case 0x16:
                     width = 2; mnemonic = op == 0x13 ? "const/16" : "const-wide/16";
                     operands = $"v{a}, {(short)Need(words, pc, 1)}"; break;

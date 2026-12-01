@@ -88,6 +88,24 @@ public class ResourceConfigurationSelectorTests
     }
 
     [Fact]
+    public void PrefersCombinedWidthAndHeightOverSingleExactWidth()
+    {
+        var candidates = new[]
+        {
+            Candidate("default", "base"),
+            Candidate("w720dp", "width-only-exact"),
+            Candidate("w700dp, h1200dp", "combined"),
+            Candidate("w710dp, h1250dp", "combined-closer")
+        };
+
+        var result = ResourceConfigurationSelector.SelectBest(candidates,
+            new ResourceConfigurationRequest(ScreenWidthDp: 720, ScreenHeightDp: 1280));
+
+        Assert.Null(result.Warning);
+        Assert.Equal("combined-closer", result.Selected!.Value);
+    }
+
+    [Fact]
     public void RequiresRequestedDpDimensionsForQualifiedCandidates()
     {
         var result = ResourceConfigurationSelector.SelectBest(

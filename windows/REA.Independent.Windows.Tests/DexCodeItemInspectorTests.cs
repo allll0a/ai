@@ -75,7 +75,7 @@ public sealed class DexCodeItemInspectorTests
     public void DecodesConstStringJumboAndTypeOperations()
     {
         var report = DexCodeItemInspector.Inspect(
-            CreateCodeItem(0x011b, 0x5678, 0x1234, 0x0021, 0x0002, 0x003f), 112);
+            CreateCodeItem(0x011b, 0x5678, 0x1234, 0x1221, 0x0002, 0x003f), 112);
 
         Assert.False(report.DisassemblyComplete);
         Assert.Equal("const-string/jumbo", report.Instructions[0].Mnemonic);

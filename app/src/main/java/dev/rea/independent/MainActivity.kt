@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,18 +50,23 @@ private fun ReaHome() {
         if (uri != null) {
             busy = true
             error = null
+            report = null
             scope.launch {
                 try {
                     report = withContext(Dispatchers.IO) {
-                        val file = File(context.cacheDir, "analysis-" + System.currentTimeMillis() + ".apk")
-                        context.contentResolver.openInputStream(uri).use { input ->
-                            requireNotNull(input) { "Unable to open the selected file." }.use { source ->
-                                file.outputStream().use { target -> source.copyTo(target) }
+                        val file = File.createTempFile("rea-analysis-", ".apk", context.cacheDir)
+                        try {
+                            context.contentResolver.openInputStream(uri).use { input ->
+                                requireNotNull(input) { "Unable to open the selected file." }.use { source ->
+                                    file.outputStream().use { target -> source.copyTo(target) }
+                                }
                             }
+                            ApkAnalyzer(context).analyze(file)
+                        } finally {
+                            file.delete()
                         }
-                        ApkAnalyzer(context).analyze(file)
                     }
-                } catch (t: Throwable) {
+                } catch (t: Exception) {
                     error = t.message ?: "APK analysis failed."
                 } finally { busy = false }
             }
@@ -79,7 +85,7 @@ private fun ReaHome() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("APK inspection", style = MaterialTheme.typography.titleLarge)
-                    Text("Select an APK to inspect its package metadata, requested permissions and SHA-256 digest.")
+                    Text("Inspect package metadata, DEX files, native libraries, resources, permissions and SHA-256 locally.")
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, enabled = !busy) {
                             Text("Choose APK")
@@ -93,16 +99,36 @@ private fun ReaHome() {
         report?.let { data ->
             item { Text("Analysis report", style = MaterialTheme.typography.titleLarge) }
             item { ReportRow("File", data.fileName) }
+            item { ReportRow("Size", formatBytes(data.fileSizeBytes)) }
             item { ReportRow("Package", data.packageName) }
             item { ReportRow("Version", data.versionName + " (" + data.versionCode + ")") }
             item { ReportRow("Minimum SDK", data.minSdk?.toString() ?: "Unknown") }
             item { ReportRow("Target SDK", data.targetSdk?.toString() ?: "Unknown") }
+            item { ReportRow("DEX files", data.dexFiles.joinToString().ifBlank { "None found" }) }
+            item { ReportRow("Native libraries", data.nativeLibraries.size.toString()) }
+            item { ReportRow("Resource files", data.resourceFileCount.toString()) }
             item { ReportRow("SHA-256", data.sha256) }
+            item { Text("Native libraries", style = MaterialTheme.typography.titleMedium) }
+            if (data.nativeLibraries.isEmpty()) item { Text("No native .so libraries found.") }
+            items(data.nativeLibraries) { name -> Text("• " + name, style = MaterialTheme.typography.bodySmall) }
             item { Text("Requested permissions (" + data.requestedPermissions.size + ")", style = MaterialTheme.typography.titleMedium) }
             if (data.requestedPermissions.isEmpty()) item { Text("No requested permissions were declared.") }
             items(data.requestedPermissions) { permission -> Text("• " + permission, style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = listOf("KB", "MB", "GB")
+    var value = bytes.toDouble()
+    var unit = "B"
+    for (next in units) {
+        value /= 1024.0
+        unit = next
+        if (value < 1024.0 || next == "GB") break
+    }
+    return String.format(Locale.US, "%.2f %s", value, unit)
 }
 
 @Composable

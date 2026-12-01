@@ -2,8 +2,9 @@ using System.Buffers.Binary;
 namespace REA.Independent.Windows;
 
 public sealed record DexSectionInfo(string Name, uint Count, uint Offset, uint ItemSize);
+public sealed record DexMapItemInfo(ushort Type, string Name, uint Count, uint Offset);
 public sealed record DexHeaderReport(string Version, uint FileSize, uint HeaderSize, uint Checksum,
-    string SignatureSha1, uint EndianTag, uint MapOffset, IReadOnlyList<DexSectionInfo> Sections,
+    string SignatureSha1, uint EndianTag, uint MapOffset, IReadOnlyList<DexSectionInfo> Sections, IReadOnlyList<DexMapItemInfo> MapItems,
     uint DataSize, uint DataOffset, string? Warning);
 
 /// <summary>Validates and reports the fixed header and indexed sections of a standard DEX file.</summary>
@@ -55,6 +56,29 @@ public static class DexHeaderInspector
             sections.Add(new(table.Name, count, offset, table.ItemSize));
         }
 
+        var mapItems = new List<DexMapItemInfo>();
+        if (mapOffset != 0)
+        {
+            uint mapCount = U32(data, checked((int)mapOffset));
+            if (mapCount > 4096 || (ulong)mapOffset + 4UL + (ulong)mapCount * 12UL > fileSize)
+                return Invalid("Invalid DEX map list bounds");
+            var seenTypes = new HashSet<ushort>();
+            uint previousOffset = 0;
+            for (uint i = 0; i < mapCount; i++)
+            {
+                int itemOffset = checked((int)(mapOffset + 4 + i * 12));
+                ushort type = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(itemOffset, 2));
+                ushort unused = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(itemOffset + 2, 2));
+                uint count = U32(data, itemOffset + 4);
+                uint offset = U32(data, itemOffset + 8);
+                if (unused != 0 || count == 0 || offset >= fileSize || !seenTypes.Add(type) ||
+                    (i > 0 && offset < previousOffset))
+                    return Invalid("Invalid DEX map item");
+                previousOffset = offset;
+                mapItems.Add(new(type, MapTypeName(type), count, offset));
+            }
+        }
+
         uint dataSize = U32(data, 0x68), dataOffset = U32(data, 0x6c);
         if (dataSize == 0 ? dataOffset != 0 : dataOffset < HeaderLength ||
             dataOffset > fileSize || dataSize > fileSize - dataOffset)
@@ -65,9 +89,20 @@ public static class DexHeaderInspector
             dataSize, dataOffset, fileSize == data.Length ? null : "Container has trailing bytes beyond the declared DEX file size");
     }
 
+    private static string MapTypeName(ushort type) => type switch
+    {
+        0x0000 => "header_item", 0x0001 => "string_id_item", 0x0002 => "type_id_item",
+        0x0003 => "proto_id_item", 0x0004 => "field_id_item", 0x0005 => "method_id_item",
+        0x0006 => "class_def_item", 0x1000 => "map_list", 0x1001 => "type_list",
+        0x1002 => "annotation_set_ref_list", 0x1003 => "annotation_set_item",
+        0x2000 => "class_data_item", 0x2001 => "code_item", 0x2002 => "string_data_item",
+        0x2003 => "debug_info_item", 0x2004 => "annotation_item", 0x2005 => "encoded_array_item",
+        0x2006 => "annotations_directory_item", _ => $"unknown_0x{type:x4}"
+    };
+
     private static uint U32(ReadOnlySpan<byte> data, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
 
     private static DexHeaderReport Invalid(string warning) =>
-        new("", 0, 0, 0, "", 0, 0, [], 0, 0, warning);
+        new("", 0, 0, 0, "", 0, 0, [], [], 0, 0, warning);
 }

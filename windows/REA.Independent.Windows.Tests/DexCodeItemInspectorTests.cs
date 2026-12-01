@@ -72,6 +72,34 @@ public sealed class DexCodeItemInspectorTests
     }
 
     [Fact]
+    public void DecodesConstStringJumboAndTypeOperations()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x011b, 0x5678, 0x1234, 0x0021, 0x0002, 0x003f), 112);
+
+        Assert.False(report.DisassemblyComplete);
+        Assert.Equal("const-string/jumbo", report.Instructions[0].Mnemonic);
+        Assert.Contains("string@305419896", report.Instructions[0].Operands);
+        Assert.Equal("array-length", report.Instructions[1].Mnemonic);
+        Assert.Equal("v1, v2", report.Instructions[1].Operands);
+    }
+
+    [Fact]
+    public void DecodesArrayAndFieldAccessInstructions()
+    {
+        var report = DexCodeItemInspector.Inspect(
+            CreateCodeItem(0x0044, 0x0302, 0x1252, 0x0007, 0x0060, 0x0009), 112);
+
+        Assert.True(report.DisassemblyComplete);
+        Assert.Equal("aget", report.Instructions[0].Mnemonic);
+        Assert.Equal("v0, v2, v3", report.Instructions[0].Operands);
+        Assert.Equal("iget", report.Instructions[1].Mnemonic);
+        Assert.Equal("v2, v1, field@7", report.Instructions[1].Operands);
+        Assert.Equal("sget", report.Instructions[2].Mnemonic);
+        Assert.Equal("v0, field@9", report.Instructions[2].Operands);
+    }
+
+    [Fact]
     public void DecodesPackedSwitchPayload()
     {
         var report = DexCodeItemInspector.Inspect(CreateCodeItem(0x0100, 1, 5, 0, 2, 0), 112);

@@ -102,7 +102,7 @@ public static class AndroidBinaryXmlInspector
         uint count = U32(chunk, 8);
         uint flags = U32(chunk, 16);
         uint stringsStart = U32(chunk, 20);
-        if (count > 100_000 || stringsStart > chunk.Length || 28UL + count * 4UL > chunk.Length) return [];
+        if (count > 100_000 || stringsStart > (uint)chunk.Length || 28UL + count * 4UL > (ulong)chunk.Length) return [];
         bool utf8 = (flags & 0x100) != 0;
         var result = new string[count];
         for (int i = 0; i < result.Length; i++)

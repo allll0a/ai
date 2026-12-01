@@ -190,7 +190,7 @@ public static class ResourceConfigurationSelector
         configuration.DensityKind switch
         {
             DensityKind.Default => 160,
-            DensityKind.NoDensity => 0,
+            DensityKind.NoDensity => 0xffff,
             _ => configuration.DensityDpi!.Value
         };
 

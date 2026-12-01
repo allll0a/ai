@@ -4,47 +4,38 @@ using System.Text;
 
 namespace REA.Independent.Windows;
 
+public sealed record ResourceValueInfo(uint ResourceId, string TypeName, string Name, byte DataType, string Value);
 public sealed record ResourcePackageInfo(uint Id, string Name, IReadOnlyList<string> TypeNames,
-    IReadOnlyList<string> KeyNames);
+    IReadOnlyList<string> KeyNames, IReadOnlyList<ResourceValueInfo> Values);
 public sealed record AndroidResourceTableReport(IReadOnlyList<string> GlobalStrings,
     IReadOnlyList<ResourcePackageInfo> Packages, int ChunkCount, string? Warning);
 
-/// <summary>
-/// Bounds-checked first-pass reader for Android resources.arsc. It reads table/global string pools
-/// and package metadata/string pools; resource value/configuration decoding is intentionally separate.
-/// </summary>
+/// <summary>Bounds-checked reader for Android resources.arsc metadata and simple scalar values.</summary>
 public static class AndroidResourceTableInspector
 {
-    private const ushort TableChunk = 0x0002;
-    private const ushort StringPoolChunk = 0x0001;
-    private const ushort PackageChunk = 0x0200;
+    private const ushort TableChunk = 0x0002, StringPoolChunk = 0x0001, PackageChunk = 0x0200;
+    private const ushort TypeChunk = 0x0201;
+    private const byte SparseFlag = 0x01, Offset16Flag = 0x02;
 
     public static AndroidResourceTableReport Inspect(ReadOnlyMemory<byte> image)
     {
         var data = image.Span;
-        if (data.Length < 12 || U16(data, 0) != TableChunk)
-            return Invalid("Not an Android resource table");
+        if (data.Length < 12 || U16(data, 0) != TableChunk) return Invalid("Not an Android resource table");
         uint declaredSize = U32(data, 4);
-        if (declaredSize < 12 || declaredSize > data.Length)
-            return Invalid("Invalid resource table size");
-
+        if (declaredSize < 12 || declaredSize > data.Length) return Invalid("Invalid resource table size");
         var globals = new List<string>();
         var packages = new List<ResourcePackageInfo>();
-        int chunks = 0;
-        int offset = (int)U16(data, 2);
+        int chunks = 0, offset = U16(data, 2);
         if (offset < 12 || offset > declaredSize) return Invalid("Invalid resource table header size");
-
         while (offset < declaredSize)
         {
             if (declaredSize - offset < 8) return Invalid("Truncated resource chunk header");
             ushort type = U16(data, offset);
-            uint headerSize = U16(data, offset + 2);
-            uint chunkSize = U32(data, offset + 4);
+            uint headerSize = U16(data, offset + 2), chunkSize = U32(data, offset + 4);
             if (headerSize < 8 || chunkSize < headerSize || chunkSize > declaredSize - offset)
                 return Invalid("Invalid resource chunk bounds");
             var chunk = data.Slice(offset, (int)chunkSize);
             chunks++;
-
             try
             {
                 if (type == StringPoolChunk)
@@ -54,24 +45,122 @@ public static class AndroidResourceTableInspector
                 }
                 else if (type == PackageChunk)
                 {
-                    if (headerSize < 284 || chunkSize < headerSize)
-                        return Invalid("Resource package header is truncated");
+                    if (headerSize < 284) return Invalid("Resource package header is truncated");
                     uint packageId = U32(chunk, 8);
                     string packageName = ReadUtf16Fixed(chunk.Slice(12, 256));
-                    uint typeStringsOffset = U32(chunk, 268);
-                    uint keyStringsOffset = U32(chunk, 276);
+                    uint typeStringsOffset = U32(chunk, 268), keyStringsOffset = U32(chunk, 276);
+                    uint typeIdOffset = headerSize >= 288 ? U32(chunk, 284) : 0;
                     var typeNames = ReadPackagePool(chunk, typeStringsOffset);
                     var keyNames = ReadPackagePool(chunk, keyStringsOffset);
-                    packages.Add(new(packageId, packageName, typeNames, keyNames));
+                    var values = ReadPackageValues(chunk, headerSize, packageId, typeIdOffset, typeNames, keyNames, globals);
+                    packages.Add(new(packageId, packageName, typeNames, keyNames, values));
                 }
             }
             catch (InvalidDataException ex) { return Invalid("Malformed resource table: " + ex.Message); }
             offset += (int)chunkSize;
         }
-
         if (offset != declaredSize) return Invalid("Resource chunks do not fill declared table size");
         return new(globals, packages, chunks, null);
     }
+
+    private static IReadOnlyList<ResourceValueInfo> ReadPackageValues(ReadOnlySpan<byte> package, uint packageHeader,
+        uint packageId, uint typeIdOffset, IReadOnlyList<string> typeNames, IReadOnlyList<string> keyNames,
+        IReadOnlyList<string> globals)
+    {
+        var values = new List<ResourceValueInfo>();
+        int pos = checked((int)packageHeader);
+        while (pos < package.Length)
+        {
+            if (package.Length - pos < 8) throw new InvalidDataException("Truncated package child chunk");
+            ushort kind = U16(package, pos);
+            uint header = U16(package, pos + 2), size = U32(package, pos + 4);
+            if (header < 8 || size < header || size > package.Length - pos)
+                throw new InvalidDataException("Invalid package child chunk bounds");
+            if (kind == TypeChunk)
+                ReadTypeValues(package.Slice(pos, (int)size), header, packageId, typeIdOffset,
+                    typeNames, keyNames, globals, values);
+            pos += (int)size;
+        }
+        return values;
+    }
+
+    private static void ReadTypeValues(ReadOnlySpan<byte> chunk, uint headerSize, uint packageId, uint typeIdOffset,
+        IReadOnlyList<string> typeNames, IReadOnlyList<string> keyNames, IReadOnlyList<string> globals,
+        List<ResourceValueInfo> output)
+    {
+        if (headerSize < 24) throw new InvalidDataException("Truncated resource type header");
+        byte typeId = chunk[8], flags = chunk[9];
+        uint entryCount = U32(chunk, 12), entriesStart = U32(chunk, 16);
+        if (entryCount > 200_000 || entriesStart > chunk.Length || headerSize > chunk.Length)
+            throw new InvalidDataException("Invalid resource type offsets");
+        if (typeId == 0 || typeId + typeIdOffset > 255) throw new InvalidDataException("Invalid resource type id");
+        string typeName = typeId - 1 < typeNames.Count ? typeNames[typeId - 1] : $"type_{typeId}";
+        var entries = new List<(uint Index, uint Offset)>();
+        if ((flags & SparseFlag) != 0)
+        {
+            if (headerSize + entryCount * 4UL > chunk.Length) throw new InvalidDataException("Sparse entry index array is truncated");
+            for (uint i = 0; i < entryCount; i++)
+            {
+                int p = checked((int)headerSize + (int)i * 4);
+                entries.Add((U16(chunk, p), (uint)U16(chunk, p + 2) * 4));
+            }
+        }
+        else if ((flags & Offset16Flag) != 0)
+        {
+            if (headerSize + entryCount * 2UL > chunk.Length) throw new InvalidDataException("16-bit entry offsets are truncated");
+            for (uint i = 0; i < entryCount; i++)
+            {
+                ushort off = U16(chunk, checked((int)headerSize + (int)i * 2));
+                if (off != 0xffff) entries.Add((i, (uint)off * 4));
+            }
+        }
+        else
+        {
+            if (headerSize + entryCount * 4UL > chunk.Length) throw new InvalidDataException("Entry offsets are truncated");
+            for (uint i = 0; i < entryCount; i++)
+            {
+                uint off = U32(chunk, checked((int)headerSize + (int)i * 4));
+                if (off != 0xffffffff) entries.Add((i, off));
+            }
+        }
+        foreach (var (index, relative) in entries)
+        {
+            ulong absolute = (ulong)entriesStart + relative;
+            if (absolute + 8 > (ulong)chunk.Length) throw new InvalidDataException("Resource entry outside type chunk");
+            int ep = (int)absolute;
+            ushort entrySize = U16(chunk, ep), entryFlags = U16(chunk, ep + 2);
+            uint keyIndex = U32(chunk, ep + 4);
+            if (entrySize < 8 || absolute + entrySize > (ulong)chunk.Length)
+                throw new InvalidDataException("Invalid resource entry header");
+            if ((entryFlags & 1) != 0) continue; // Complex map entries are intentionally not flattened.
+            if (absolute + entrySize + 8 > (ulong)chunk.Length) throw new InvalidDataException("Missing resource value");
+            int vp = checked(ep + entrySize);
+            ushort valueSize = U16(chunk, vp);
+            if (valueSize < 8 || (ulong)vp + valueSize > (ulong)chunk.Length)
+                throw new InvalidDataException("Invalid resource value");
+            byte dataType = chunk[vp + 3];
+            uint raw = U32(chunk, vp + 4);
+            string name = keyIndex < keyNames.Count ? keyNames[(int)keyIndex] : $"key_{keyIndex}";
+            string value = FormatValue(dataType, raw, globals);
+            uint resourceId = (packageId << 24) | ((typeId + typeIdOffset) << 16) | index;
+            output.Add(new(resourceId, typeName, name, dataType, value));
+            if (output.Count > 200_000) throw new InvalidDataException("Resource value limit exceeded");
+        }
+    }
+
+    private static string FormatValue(byte type, uint data, IReadOnlyList<string> globals) => type switch
+    {
+        0x00 => data == 0 ? "(null)" : $"(null:{data})",
+        0x01 => $"@0x{data:x8}",
+        0x02 => $"?0x{data:x8}",
+        0x03 => data < globals.Count ? globals[(int)data] : $"(string index {data} out of range)",
+        0x04 => BitConverter.Int32BitsToSingle(unchecked((int)data)).ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+        0x10 => unchecked((int)data).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        0x11 => $"0x{data:x8}",
+        0x12 => data != 0 ? "true" : "false",
+        >= 0x1c and <= 0x1f => $"#{data:x8}",
+        _ => $"type=0x{type:x2}, data=0x{data:x8}"
+    };
 
     private static IReadOnlyList<string> ReadPackagePool(ReadOnlySpan<byte> package, uint relative)
     {
@@ -79,8 +168,7 @@ public static class AndroidResourceTableInspector
         if (relative > (uint)(package.Length - 8)) throw new InvalidDataException("String pool offset outside package");
         int start = (int)relative;
         if (U16(package, start) != StringPoolChunk) throw new InvalidDataException("Expected package string pool");
-        uint header = U16(package, start + 2);
-        uint size = U32(package, start + 4);
+        uint header = U16(package, start + 2), size = U32(package, start + 4);
         if (size < header || size > (uint)(package.Length - start)) throw new InvalidDataException("Invalid package string pool");
         return ReadStringPool(package.Slice(start, (int)size), header);
     }
@@ -88,12 +176,9 @@ public static class AndroidResourceTableInspector
     private static string[] ReadStringPool(ReadOnlySpan<byte> chunk, uint headerSize)
     {
         if (headerSize < 28 || chunk.Length < 28) throw new InvalidDataException("Truncated string pool header");
-        uint count = U32(chunk, 8);
-        uint flags = U32(chunk, 16);
-        uint stringsStart = U32(chunk, 20);
-        if (count > 200_000 || stringsStart > chunk.Length ||
-            28UL + count * 4UL > (ulong)chunk.Length || stringsStart < headerSize + count * 4UL)
-            throw new InvalidDataException("Invalid string pool offsets");
+        uint count = U32(chunk, 8), flags = U32(chunk, 16), stringsStart = U32(chunk, 20);
+        if (count > 200_000 || stringsStart > chunk.Length || 28UL + count * 4UL > (ulong)chunk.Length ||
+            stringsStart < headerSize + count * 4UL) throw new InvalidDataException("Invalid string pool offsets");
         bool utf8 = (flags & 0x100) != 0;
         var result = new string[(int)count];
         for (int i = 0; i < result.Length; i++)
@@ -106,13 +191,13 @@ public static class AndroidResourceTableInspector
             {
                 _ = ReadLength8(chunk, ref p);
                 int bytes = ReadLength8(chunk, ref p);
-                if (bytes < 0 || p > chunk.Length - bytes) throw new InvalidDataException("Invalid UTF-8 string length");
+                if (p > chunk.Length - bytes) throw new InvalidDataException("Invalid UTF-8 string length");
                 result[i] = Encoding.UTF8.GetString(chunk.Slice(p, bytes));
             }
             else
             {
                 int chars = ReadLength16(chunk, ref p);
-                if (chars < 0 || (long)p + chars * 2L > chunk.Length) throw new InvalidDataException("Invalid UTF-16 string length");
+                if ((long)p + chars * 2L > chunk.Length) throw new InvalidDataException("Invalid UTF-16 string length");
                 result[i] = Encoding.Unicode.GetString(chunk.Slice(p, chars * 2));
             }
         }
@@ -127,7 +212,6 @@ public static class AndroidResourceTableInspector
         if (p >= d.Length) throw new InvalidDataException();
         return ((a & 0x7f) << 8) | d[p++];
     }
-
     private static int ReadLength16(ReadOnlySpan<byte> d, ref int p)
     {
         if (p + 2 > d.Length) throw new InvalidDataException();
@@ -137,14 +221,12 @@ public static class AndroidResourceTableInspector
         int b = U16(d, p); p += 2;
         return ((a & 0x7fff) << 16) | b;
     }
-
     private static string ReadUtf16Fixed(ReadOnlySpan<byte> bytes)
     {
         int length = 0;
         while (length + 1 < bytes.Length && (bytes[length] != 0 || bytes[length + 1] != 0)) length += 2;
         return Encoding.Unicode.GetString(bytes[..length]);
     }
-
     private static ushort U16(ReadOnlySpan<byte> d, int p) => BinaryPrimitives.ReadUInt16LittleEndian(d.Slice(p, 2));
     private static uint U32(ReadOnlySpan<byte> d, int p) => BinaryPrimitives.ReadUInt32LittleEndian(d.Slice(p, 4));
     private static AndroidResourceTableReport Invalid(string message) => new([], [], 0, message);
